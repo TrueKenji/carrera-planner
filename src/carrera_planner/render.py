@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import math
+import textwrap
+from dataclasses import dataclass
+from html import escape
 
 from carrera_planner.course import CROSSING, DIRECTIONS, LENGTH, Course, Point, Step, advance, ahead, step_cells
 from carrera_planner.pieces import CURVE_RADIUS, STRAIGHTS, UNIT_MM, Inventory
@@ -99,7 +102,8 @@ def _arrow_index(course: Course) -> int:
     return i % len(kinds)
 
 
-def to_svg(course: Course) -> str:
+def _drawing(course: Course) -> str:
+    """The numbered track itself, without sizes and legend."""
     tracks, rings, labels = [], [], []
     for number, step, p, d in course.placed:
         kind = step[0]
@@ -119,11 +123,23 @@ def to_svg(course: Course) -> str:
         )
     _, p, d = list(course.walk())[_arrow_index(course)]
     arrow = _local(p, d, '<path d="M8-16L28 0L8 16Z" fill="#fff"/>')
+    return "".join([*tracks, *rings, arrow, *labels])
 
+
+def _document(box: tuple[int, int, int, int], title: str, content: str) -> str:
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{" ".join(map(str, box))}" '
+        'font-family="Segoe UI, Arial, sans-serif" fill="#222">\n'
+        f"<title>{escape(title)}</title>\n"
+        f'<rect x="{box[0]}" y="{box[1]}" width="{box[2]}" height="{box[3]}" fill="#fff"/>\n{content}</svg>\n'
+    )
+
+
+def to_svg(course: Course) -> str:
     x0, y0 = _top_left(course)
     width, depth = course.size_mm
     x1, y1 = x0 + width, y0 + depth
-    below = y1 + (60 if rings else 0)
+    below = y1 + (60 if course.looping_run else 0)
     sizes = (
         f'<path d="M{x0} {below + 50}H{x1}M{x0} {below + 35}v30M{x1} {below + 35}v30'
         f'M{x1 + 50} {y0}V{y1}M{x1 + 35} {y0}h30M{x1 + 35} {y1}h30" stroke="#777" stroke-width="3"/>'
@@ -138,14 +154,67 @@ def to_svg(course: Course) -> str:
             f'<text x="{x + 52}" y="{y + 29}" font-size="30">{count} x {NAME[kind]}</text>\n'
         )
     box = (x0 - 60, y0 - 60, max(width, 1140) + 270, below - y0 + 230 + 55 * ((len(legend) + 1) // 2))
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{" ".join(map(str, box))}" '
-        'font-family="Segoe UI, Arial, sans-serif" fill="#222">\n'
-        f"<title>Carrera GO!!! course with {course.parts} parts</title>\n"
-        f'<rect x="{box[0]}" y="{box[1]}" width="{box[2]}" height="{box[3]}" fill="#fff"/>\n'
-        + "".join(tracks + rings + [arrow] + labels + [sizes] + legend)
-        + "</svg>\n"
-    )
+    return _document(box, f"Carrera GO!!! course with {course.parts} parts", _drawing(course) + sizes + "".join(legend))
+
+
+@dataclass
+class Section:
+    """A group of courses in the overview, each with the name of its file."""
+
+    title: str
+    courses: list[tuple[str, Course]]
+
+
+def to_overview_svg(intro: list[str], sections: list[Section]) -> str:
+    """All courses in one drawing, at the same scale. A click on a course opens its own drawing."""
+    courses = [course for section in sections for _, course in section.courses]
+    gap, caption = 150, 180
+    cell_width = max(700, *(course.size_mm[0] for course in courses)) + gap
+    cell_height = max(course.size_mm[1] for course in courses) + gap + caption
+    columns = min(max(len(s.courses) for s in sections), max(2, math.ceil(math.sqrt(len(courses)))))
+    width = max(columns * cell_width, 1800)
+    out, y = [], 0
+
+    def text(line: str, size: int, weight: int = 400) -> None:
+        nonlocal y
+        for part in textwrap.wrap(line, int(width / size / 0.55)):
+            y += int(size * 1.4)
+            out.append(f'<text x="0" y="{y}" font-size="{size}" font-weight="{weight}">{escape(part)}</text>\n')
+
+    for i, line in enumerate(intro):
+        text(line, 60 if i == 0 else 50, 700 if i == 0 else 400)
+    for section in sections:
+        y += 80
+        text(section.title, 52, 700)
+        y += 80
+        for i, (name, course) in enumerate(section.courses):
+            x, top = i % columns * cell_width, y + i // columns * cell_height
+            x0, y0 = _top_left(course)
+            size, middle = course.size_mm, x + (cell_width - gap) // 2
+            details = (
+                f"{size[0] / 10:.0f} x {size[1] / 10:.0f} cm, longest straight {course.longest_straight_mm / 10:.0f} cm",
+                "both lanes equally long" if course.lane_balance == 0 else "outer lane longer",
+            )
+            bottom = top + cell_height - gap - caption + 100
+            out.append(
+                f'<a href="{name}.svg">\n'
+                f'<g transform="translate({middle - size[0] // 2 - x0} {top - y0})">\n{_drawing(course)}</g>\n'
+                f'<text x="{middle}" y="{bottom}" text-anchor="middle" font-size="52" font-weight="700">{name}</text>\n'
+                + "".join(
+                    f'<text x="{middle}" y="{bottom + 50 * n}" text-anchor="middle" font-size="42">{line}</text>\n'
+                    for n, line in enumerate(details, 1)
+                )
+                + "</a>\n"
+            )
+        y += -(-len(section.courses) // columns) * cell_height
+    y += 40
+    for i, kind in enumerate(k for k in COLOR if any(k == used for c in courses for used, _ in _part_counts(c))):
+        x, line = i % 3 * 600, y + i // 3 * 60
+        out.append(
+            f'<rect x="{x}" y="{line}" width="36" height="36" fill="{COLOR[kind]}"/>'
+            f'<text x="{x + 52}" y="{line + 29}" font-size="32">{NAME[kind]}</text>\n'
+        )
+    return _document((-80, -40, width + 160, y + 240), "Carrera GO!!! courses", "".join(out))
 
 
 def _top_left(course: Course) -> tuple[int, int]:

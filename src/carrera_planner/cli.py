@@ -10,7 +10,7 @@ from pathlib import Path
 from carrera_planner import __version__
 from carrera_planner.course import Course
 from carrera_planner.pieces import CATEGORY_NAMES, LOOP_RUN_OUT_MM, LOOP_RUN_UP_MM, Inventory, PieceListError, parse_piece_list
-from carrera_planner.render import to_svg, to_text
+from carrera_planner.render import Section, to_overview_svg, to_svg, to_text
 from carrera_planner.solver import Result, solve
 
 
@@ -75,7 +75,7 @@ def _missing_kinds(result: Result, have: Inventory) -> list[str]:
 
 
 def _save_all(result: Result, have: Inventory, folder: Path, limit: int) -> str:
-    """Save every course and return the overview, which is saved as well."""
+    """Save every course and the overview as drawing and text. Returns the text."""
     folder.mkdir(parents=True, exist_ok=True)
     _remove_old_results(folder)
     groups: dict[str, list[Course]] = {}
@@ -87,16 +87,20 @@ def _save_all(result: Result, have: Inventory, folder: Path, limit: int) -> str:
     lines = [f"{result.courses[0].parts} of your {have.parts} parts can be used, in {ways}."]
     if result.timed_out:
         lines.append("The time limit stopped the search, so there may be more or better ones (see --time-limit).")
+    note = _missing_kinds(result, have)
+    intro, sections = [*lines, *note], []
     number, digits = 0, len(str(sum(min(len(g), limit) for g in groups.values())))
     for left_over, courses in groups.items():
-        lines += ["", f"Left over: {left_over}"]
+        section = Section(f"Left over: {left_over}", [])
+        sections.append(section)
+        lines += ["", section.title]
         for course in courses[:limit]:
             number += 1
-            lines.append(_save(course, have, folder, f"course-{number:0{digits}}"))
+            section.courses.append((f"course-{number:0{digits}}", course))
+            lines.append(_save(course, have, folder, section.courses[-1][0]))
         if len(courses) > limit:
             lines.append(f"  ... and {len(courses) - limit} more that were not saved (see --max)")
 
-    note = _missing_kinds(result, have)
     if note:
         lines += ["", *note]
     extras = {CATEGORY_NAMES[category]: course for category, course in result.covering.items()}
@@ -105,9 +109,12 @@ def _save_all(result: Result, have: Inventory, folder: Path, limit: int) -> str:
     for name, course in extras.items():
         left_over = have.without(course.inventory())
         title = name if result.complete else f"the {name}"
-        lines += ["", f"Largest course with {title}: {course.parts} parts, left over: {left_over}"]
-        lines.append(_save(course, have, folder, f"course-with-{name.replace(' ', '-')}"))
+        file_name = f"course-with-{name.replace(' ', '-')}"
+        section = Section(f"Largest course with {title}: {course.parts} parts, left over: {left_over}", [(file_name, course)])
+        sections.append(section)
+        lines += ["", section.title, _save(course, have, folder, file_name)]
     overview = "\n".join(lines) + "\n"
+    (folder / "course-overview.svg").write_bytes(to_overview_svg(intro, sections).encode("utf-8"))
     (folder / "course-overview.txt").write_bytes(overview.encode("utf-8"))
     return overview
 
@@ -131,5 +138,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"No closed course found {reason}.", file=sys.stderr)
         return 1
     print(_save_all(result, have, args.output, args.max))
-    print(f"Drawings (.svg), build lists and this overview (.txt) are in {args.output}")
+    print(f"All courses at a glance: {args.output / 'course-overview.svg'}")
+    print("Each course also has its own drawing (.svg) and build list (.txt) in the same folder.")
     return 0

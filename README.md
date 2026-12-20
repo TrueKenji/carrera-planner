@@ -40,8 +40,12 @@ Then run:
 python -m carrera_planner pieces.txt
 ```
 
-It prints an overview and saves each course in the folder `courses`: a drawing (`.svg`, opens in any
-browser) and the build list (`.txt`). The overview is saved too, as `course-overview.txt`.
+It prints an overview and saves the results in the folder `courses`:
+
+- `course-overview.svg` shows all courses at a glance. Open it in a browser; a click on a course opens its own
+  drawing.
+- `course-1.svg`, `course-2.svg` and so on are the single drawings, with sizes and the pieces you need.
+- The `.txt` files with the same names are the build lists and the overview as text.
 
 ### Which courses you get
 
@@ -82,6 +86,10 @@ Each folder has the piece list and the result.
 |---|---|---|
 | [01-crossing](examples/01-crossing) | 10 curves, 3 straights, crossing | 7 courses with all 14 parts |
 | [02-looping](examples/02-looping) | the same plus a looping | 7 courses with 14 parts, and [a note](examples/02-looping/result/course-overview.txt) why the looping cannot be used |
+
+This is the overview of the second example:
+
+<img src="examples/02-looping/result/course-overview.svg" width="80%" alt="Overview of seven courses">
 
 ## Rules
 

@@ -41,7 +41,8 @@ def test_old_results_are_removed_but_nothing_else(tmp_path):
         (tmp_path / name).write_text("old", "utf-8")
     assert main([str(pieces), "-o", str(tmp_path)]) == 0
     assert {f.name for f in tmp_path.iterdir()} == {
-        "pieces.txt", "course-overview.txt", "course-1.svg", "course-1.txt", "course-notes.txt", "holiday.svg",
+        "pieces.txt", "course-notes.txt", "holiday.svg",
+        "course-overview.svg", "course-overview.txt", "course-1.svg", "course-1.txt",
     }  # fmt: skip
 
 
@@ -78,9 +79,20 @@ def test_looping_drawing_is_valid_svg(exit_side):
     ET.fromstring(to_svg(Course.from_text(f"{exit_side} S228 L XS S114 R R R XL R L L R L L S114 S342")))
 
 
+def test_overview_drawing_links_to_every_course(tmp_path):
+    file = tmp_path / "pieces.txt"
+    file.write_text("8x curve\n2x 1/3\n1x crossing", "utf-8")
+    assert main([str(file), "-o", str(tmp_path)]) == 0
+    drawing = ET.parse(tmp_path / "course-overview.svg")
+    links = [a.get("href") for a in drawing.iter("{http://www.w3.org/2000/svg}a")]
+    drawings = {f.name for f in tmp_path.glob("course-*.svg")} - {"course-overview.svg"}
+    assert len(links) == len(drawings)
+    assert set(links) == drawings
+
+
 def test_limit_per_group(tmp_path, capsys):
     assert main([str(EXAMPLES[0] / "pieces.txt"), "-o", str(tmp_path), "-n", "2"]) == 0
-    assert len(list(tmp_path.glob("*.svg"))) == 2
+    assert len(list(tmp_path.glob("course-[0-9].svg"))) == 2
     assert "and 5 more that were not saved" in capsys.readouterr().out
 
 
