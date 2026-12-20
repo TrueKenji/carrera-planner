@@ -40,11 +40,21 @@ Then run:
 python -m carrera_planner pieces.txt
 ```
 
-It prints the build list of the best course and saves the best three in the folder `courses`: a drawing
-(`.svg`, opens in any browser) and the build list (`.txt`).
+It prints an overview and saves each course in the folder `courses`: a drawing (`.svg`, opens in any
+browser) and the build list (`.txt`).
 
-If the course with the most parts leaves out your looping or crossing, you also get the best smaller course
-that keeps it, as `course-with-looping` or `course-with-crossing`.
+### Which courses you get
+
+1. If all your pieces fit into one course: every course that uses them all.
+2. Otherwise, pieces are left out until it works. You get every course with that highest possible number of
+   pieces, grouped by what is left over.
+3. If none of these contains every kind of piece you have, you also get the largest course that does, as
+   `course-with-every-kind`.
+4. If there is no such course at all, you get the largest course for each missing kind, for example
+   `course-with-looping`.
+
+Each line of your list is one kind of piece. Courses that are basically the same are shown once: rotated,
+mirrored, driven the other way round, or with neighbouring straights swapped.
 
 ### Pieces it knows
 
@@ -69,8 +79,8 @@ Each folder has the piece list and the result.
 
 | | Pieces | Result |
 |---|---|---|
-| [01-crossing](examples/01-crossing) | 10 curves, 3 straights, crossing | all 14 parts, both lanes equally long |
-| [02-looping](examples/02-looping) | the same plus a looping | 14 parts without the looping, or 13 parts with it |
+| [01-crossing](examples/01-crossing) | 10 curves, 3 straights, crossing | 7 courses with all 14 parts |
+| [02-looping](examples/02-looping) | the same plus a looping | 7 courses with 14 parts without the looping, and one with 13 parts that has it |
 
 <img src="examples/01-crossing/result/course-1.svg" width="60%" alt="Course with crossing">
 
@@ -78,18 +88,18 @@ Each folder has the piece list and the result.
 
 - Only pieces from your list are used. What does not fit is left out and listed as "left over".
 - A crossing is always driven both ways, or left out.
-- A looping needs straight track before and after it (see `--run-up` and `--run-out`). Only if there is no
-  other way to keep the looping, the straight after it is dropped. The build list then warns you.
+- A looping needs 342 mm of straight track before it, otherwise cars are too slow (see `--run-up`). Courses
+  with straight track after it are preferred. If a curve follows directly, the build list warns you.
 - The course has to close exactly, and no pieces may overlap.
 
 ## Customization
 
 | Option | Meaning | Default |
 |---|---|---|
-| `-o`, `--output` | folder for the results; files with the same name are overwritten | `courses` |
-| `-n`, `--top` | number of courses to save | 3 |
+| `-o`, `--output` | folder for the results; results of an earlier run in it are replaced | `courses` |
+| `-n`, `--max` | number of courses to save for each set of left-over pieces | 100 |
 | `--run-up` | plain straight needed before the looping, in mm | 342 |
-| `--run-out` | plain straight needed after the looping, in mm | 114 |
+| `--run-out` | plain straight needed after the looping, in mm | 0 |
 | `--time-limit` | stop each search after this many seconds | 60 |
 
 If cars don't make it through the looping, raise `--run-up`. With many pieces the search can hit the time
@@ -122,7 +132,7 @@ ruff check . && ruff format .
 
 The tests also compare the published examples with a fresh run. After a change that affects the results,
 regenerate them, for example with
-`python -m carrera_planner examples/01-crossing/pieces.txt -o examples/01-crossing/result -n 1`.
+`python -m carrera_planner examples/01-crossing/pieces.txt -o examples/01-crossing/result`.
 
 ## License
 

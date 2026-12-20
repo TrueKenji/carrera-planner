@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-288 -459 1410 1421" font-family="Segoe UI, Arial, sans-serif" fill="#222">
+<title>Carrera GO!!! course with 14 parts</title>
+<rect x="-288" y="-459" width="1410" height="1421" fill="#fff"/>
+<path d="M0 56L342 56L342 -56L0 -56Z" fill="#2b2d33" stroke="#fff" stroke-width="4"/><path d="M0 28L342 28M0 -28L342 -28" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M227 57L227 -57L115 -57L115 57Z" fill="#2b2d33" stroke="#fff" stroke-width="4"/><path d="M199 57L199 -57M143 57L143 -57" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M342 56A227 227 0 0 0 569 -171L457 -171A115 115 0 0 1 342 -56Z" fill="#4f86b8" stroke="#fff" stroke-width="4"/><path d="M342 28A199 199 0 0 0 541 -171M342 -28A143 143 0 0 0 485 -171" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M569 -171A115 115 0 0 1 684 -286L684 -398A227 227 0 0 0 457 -171Z" fill="#4f86b8" stroke="#fff" stroke-width="4"/><path d="M541 -171A143 143 0 0 1 684 -314M485 -171A199 199 0 0 1 684 -370" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M684 -286A115 115 0 0 1 799 -171L911 -171A227 227 0 0 0 684 -398Z" fill="#4f86b8" stroke="#fff" stroke-width="4"/><path d="M684 -314A143 143 0 0 1 827 -171M684 -370A199 199 0 0 1 883 -171" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M799 -171L799 57L911 57L911 -171Z" fill="#e08a2e" stroke="#fff" stroke-width="4"/><path d="M827 -171L827 57M883 -171L883 57" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M799 57A115 115 0 0 1 684 172L684 284A227 227 0 0 0 911 57Z" fill="#4f86b8" stroke="#fff" stroke-width="4"/><path d="M827 57A143 143 0 0 1 684 200M883 57A199 199 0 0 1 684 256" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M684 172A227 227 0 0 0 457 399L569 399A115 115 0 0 1 684 284Z" fill="#4f86b8" stroke="#fff" stroke-width="4"/><path d="M684 200A199 199 0 0 0 485 399M684 256A143 143 0 0 0 541 399" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M457 399A115 115 0 0 1 342 514L342 626A227 227 0 0 0 569 399Z" fill="#4f86b8" stroke="#fff" stroke-width="4"/><path d="M485 399A143 143 0 0 1 342 542M541 399A199 199 0 0 1 342 598" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M342 514A115 115 0 0 1 227 399L115 399A227 227 0 0 0 342 626Z" fill="#4f86b8" stroke="#fff" stroke-width="4"/><path d="M342 542A143 143 0 0 1 199 399M342 598A199 199 0 0 1 143 399" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M227 399L227 57L115 57L115 399Z" fill="#d1495b" stroke="#fff" stroke-width="4"/><path d="M199 399L199 57M143 399L143 57" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M227 -57L227 -171L115 -171L115 -57Z" fill="#e6c229" stroke="#fff" stroke-width="4"/><path d="M199 -57L199 -171M143 -57L143 -171" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M227 -171A227 227 0 0 0 0 -398L0 -286A115 115 0 0 1 115 -171Z" fill="#4f86b8" stroke="#fff" stroke-width="4"/><path d="M199 -171A199 199 0 0 0 0 -370M143 -171A143 143 0 0 0 0 -314" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M0 -398A227 227 0 0 0 -227 -171L-115 -171A115 115 0 0 1 0 -286Z" fill="#4f86b8" stroke="#fff" stroke-width="4"/><path d="M0 -370A199 199 0 0 0 -199 -171M0 -314A143 143 0 0 0 -143 -171" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<path d="M-227 -171A227 227 0 0 0 0 56L0 -56A115 115 0 0 1 -115 -171Z" fill="#4f86b8" stroke="#fff" stroke-width="4"/><path d="M-199 -171A199 199 0 0 0 0 28M-143 -171A143 143 0 0 0 0 -28" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4"/>
+<g transform="translate(171 399) rotate(-90)"><path d="M8-16L28 0L8 16Z" fill="#fff"/></g>
+<circle cx="285" cy="-0" r="25" fill="#fff"/><text x="285" y="11" text-anchor="middle" font-size="31" font-weight="700">1</text>
+<circle cx="463" cy="-50" r="25" fill="#fff"/><text x="463" y="-39" text-anchor="middle" font-size="31" font-weight="700">2</text>
+<circle cx="563" cy="-292" r="25" fill="#fff"/><text x="563" y="-281" text-anchor="middle" font-size="31" font-weight="700">3</text>
+<circle cx="805" cy="-292" r="25" fill="#fff"/><text x="805" y="-281" text-anchor="middle" font-size="31" font-weight="700">4</text>
+<circle cx="855" cy="-57" r="25" fill="#fff"/><text x="855" y="-46" text-anchor="middle" font-size="31" font-weight="700">5</text>
+<circle cx="805" cy="178" r="25" fill="#fff"/><text x="805" y="189" text-anchor="middle" font-size="31" font-weight="700">6</text>
+<circle cx="563" cy="278" r="25" fill="#fff"/><text x="563" y="289" text-anchor="middle" font-size="31" font-weight="700">7</text>
+<circle cx="463" cy="520" r="25" fill="#fff"/><text x="463" y="531" text-anchor="middle" font-size="31" font-weight="700">8</text>
+<circle cx="221" cy="520" r="25" fill="#fff"/><text x="221" y="531" text-anchor="middle" font-size="31" font-weight="700">9</text>
+<circle cx="171" cy="228" r="25" fill="#fff"/><text x="171" y="239" text-anchor="middle" font-size="31" font-weight="700">10</text>
+<circle cx="171" cy="-114" r="25" fill="#fff"/><text x="171" y="-103" text-anchor="middle" font-size="31" font-weight="700">11</text>
+<circle cx="121" cy="-292" r="25" fill="#fff"/><text x="121" y="-281" text-anchor="middle" font-size="31" font-weight="700">12</text>
+<circle cx="-121" cy="-292" r="25" fill="#fff"/><text x="-121" y="-281" text-anchor="middle" font-size="31" font-weight="700">13</text>
+<circle cx="-121" cy="-50" r="25" fill="#fff"/><text x="-121" y="-39" text-anchor="middle" font-size="31" font-weight="700">14</text>
+<path d="M-228 677H912M-228 662v30M912 662v30M962 -399V627M947 -399h30M947 627h30" stroke="#777" stroke-width="3"/><text x="342" y="727" text-anchor="middle" font-size="34">114 cm</text><text x="984" y="114" font-size="34">103 cm</text>
+<rect x="-228" y="772" width="36" height="36" fill="#4f86b8"/><text x="-176" y="801" font-size="30">10 x 90° curve</text>
+<rect x="372" y="772" width="36" height="36" fill="#2b2d33"/><text x="424" y="801" font-size="30">1 x Crossing, 342 x 114 mm</text>
+<rect x="-228" y="827" width="36" height="36" fill="#d1495b"/><text x="-176" y="856" font-size="30">1 x Long straight, 342 mm</text>
+<rect x="372" y="827" width="36" height="36" fill="#e08a2e"/><text x="424" y="856" font-size="30">1 x Two-third straight, 228 mm</text>
+<rect x="-228" y="882" width="36" height="36" fill="#e6c229"/><text x="-176" y="911" font-size="30">1 x One-third straight, 114 mm</text>
+</svg>

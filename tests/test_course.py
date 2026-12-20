@@ -33,13 +33,14 @@ def test_crossing_has_to_be_driven_both_ways():
     assert one_way.problems() == ["the crossing is not driven exactly once each way"]
 
 
-def test_canonical_ignores_start_mirroring_and_direction():
+def test_canonical_ignores_trivial_variants():
     course = Course.from_text(BASIC)
     rotated = Course(course.steps[4:] + course.steps[:4])
     mirrored = Course.from_text(BASIC.replace("L", "l").replace("R", "L").replace("l", "R").replace("XR", "XL"))
     backwards = Course(tuple((kind, -turn) for kind, turn in reversed(course.steps)))
-    other = Course.from_text("XL L L L S114 XS R L R R S228 S342 R R L")
-    assert len({c.canonical() for c in (course, rotated, mirrored, backwards)}) == 1
+    swapped = Course.from_text(BASIC.replace("S342 S228", "S228 S342"))
+    other = Course.from_text("XL L L L S114 XS S342 R R L R S228 R R L")
+    assert len({c.canonical() for c in (course, rotated, mirrored, backwards, swapped)}) == 1
     assert other.canonical() != course.canonical()
 
 

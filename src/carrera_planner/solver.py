@@ -1,7 +1,13 @@
 """Search for closed courses that use as many pieces as possible.
 
-Only pieces from the inventory are used; what does not fit is left out. A crossing is always driven both
-ways or left out.
+What ``solve`` returns, for an inventory of n pieces:
+
+1. All courses with k pieces, where k <= n is the largest number that works. They may leave out different
+   pieces. Trivial variants of a course (see Course.canonical) count once.
+2. If none of them contains every category of piece: the largest course that does, with m < k pieces.
+3. If no such course exists at all: for each category missing in 1, the largest course that contains it.
+
+A crossing is always driven both ways or left out.
 """
 
 from __future__ import annotations
@@ -9,7 +15,7 @@ from __future__ import annotations
 import itertools
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 from carrera_planner.course import (
@@ -35,14 +41,16 @@ UNPLACED, HALF_DRIVEN, FINISHED = range(3)  # what is still to be done with the 
 @dataclass(frozen=True)
 class Options:
     run_up_mm: int = 342  # plain straight wanted before the looping
-    run_out_mm: int = 114  # ... and after it
-    time_limit: float = 60.0  # seconds
-    keep: str | None = None  # "looping" or "crossing": only courses that use it
+    run_out_mm: int = 0  # ... and after it; by default more is preferred (see ranking), but not required
+    time_limit: float = 60.0  # seconds for each search
 
 
 @dataclass
 class Result:
-    courses: list[Course] = field(default_factory=list)  # best first
+    courses: list[Course] = field(default_factory=list)  # all with the most pieces, best first
+    complete: Course | None = None  # the largest course with every category, if none of the above has them all
+    covering: dict[str, Course] = field(default_factory=dict)  # only if no complete course exists: by category
+    uncovered: list[str] = field(default_factory=list)  # categories that fit into no course at all
     timed_out: bool = False
 
 
@@ -63,8 +71,13 @@ class _Selection:
     def parts(self) -> int:
         return self.curves + sum(self.straights) + self.crossing + self.looping
 
+    @property
+    def categories(self) -> frozenset[str]:
+        others = {"C": self.curves, "X": self.crossing, "O": self.looping}
+        return frozenset(k for k, n in (*others.items(), *zip(KEYS, self.straights)) if n)
 
-def _selections(have: Inventory, keep: str | None = None) -> list[_Selection]:
+
+def _selections(have: Inventory) -> list[_Selection]:
     """All ways to leave pieces out, most parts first."""
     options = itertools.product(
         range(have.curves, 3, -1),  # fewer than four curves never close
@@ -72,8 +85,7 @@ def _selections(have: Inventory, keep: str | None = None) -> list[_Selection]:
         (True, False) if have.crossing else (False,),
         (True, False) if have.looping else (False,),
     )
-    selections = (_Selection(*o) for o in options)
-    return sorted((s for s in selections if not keep or getattr(s, keep)), key=lambda s: -s.parts)
+    return sorted((_Selection(*o) for o in options), key=lambda s: -s.parts)
 
 
 @lru_cache(None)
@@ -207,15 +219,16 @@ def ranking(course: Course) -> tuple:
     )
 
 
-def solve(have: Inventory, options: Options = Options()) -> Result:
-    """Find the courses with the most parts. Stops at the first number of parts that works."""
+def _largest(have: Inventory, options: Options, required: frozenset[str] = frozenset()) -> tuple[list[Course], bool]:
+    """All courses with the most pieces that contain the required categories, and whether time ran out."""
     deadline = time.monotonic() + options.time_limit
     best: dict[tuple[Step, ...], Course] = {}
     timed_out = False
+    selections = [s for s in _selections(have) if required <= s.categories]
     try:
-        for _, group in itertools.groupby(_selections(have, options.keep), key=lambda s: s.parts):
-            for sel in group:
-                for course in _search(sel, options, deadline):
+        for _, group in itertools.groupby(selections, key=lambda s: s.parts):
+            for selection in group:
+                for course in _search(selection, options, deadline):
                     key = course.canonical()
                     if key not in best or ranking(course) < ranking(best[key]):
                         best[key] = course
@@ -225,17 +238,29 @@ def solve(have: Inventory, options: Options = Options()) -> Result:
         timed_out = True
     finally:
         _can_close.cache_clear()
-    return Result(sorted(best.values(), key=ranking), timed_out)
+    return sorted(best.values(), key=ranking), timed_out
 
 
-def solve_keeping(piece: str, have: Inventory, options: Options = Options()) -> Course | None:
-    """The best course that uses the looping (or crossing), leaving out other pieces instead.
+def solve(have: Inventory, options: Options = Options()) -> Result:
+    """See the top of this file for what is returned."""
+    courses, timed_out = _largest(have, options)
+    result = Result(courses, timed_out=timed_out)
+    every = have.categories
+    if not courses or any(c.inventory().categories == every for c in courses):
+        return result
 
-    If there is none with enough straight after the looping, one without any straight after it is accepted.
-    The straight before it is never given up: without it, cars do not make it around.
-    """
-    for run_out in dict.fromkeys((options.run_out_mm, 0)):
-        result = solve(have, replace(options, run_out_mm=run_out, keep=piece))
-        if result.courses:
-            return result.courses[0]
-    return None
+    def best_with(required: frozenset[str]) -> Course | None:
+        found, out_of_time = _largest(have, options, required)
+        result.timed_out |= out_of_time
+        return found[0] if found else None
+
+    result.complete = best_with(every)
+    if not result.complete:
+        present = frozenset().union(*(c.inventory().categories for c in courses))
+        for category in sorted(every - present):
+            course = best_with(frozenset({category}))
+            if course:
+                result.covering[category] = course
+            else:
+                result.uncovered.append(category)
+    return result

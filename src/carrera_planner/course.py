@@ -235,12 +235,22 @@ class Course:
         return found
 
     def canonical(self) -> tuple[Step, ...]:
-        """The same for all rotations, mirror images and driving directions of a course."""
+        """The same for all trivial variants of a course.
+
+        These are rotations, mirror images, the other driving direction, and the order of straights that
+        directly follow each other.
+        """
         mirrored = tuple((k, -t) for k, t in self.steps)
         variants = []
         for steps in (self.steps, mirrored):
             # Driven backwards, left curves become right ones; a looping still exits to the same side.
             backwards = tuple((k, -t if k == "C" else t) for k, t in reversed(steps))
-            for s in (steps, backwards):
+            for s in map(_sort_straight_runs, (steps, backwards)):
                 variants += [s[i:] + s[:i] for i in range(len(s))]
         return min(variants)
+
+
+def _sort_straight_runs(steps: tuple[Step, ...]) -> tuple[Step, ...]:
+    start = next((i for i, (kind, _) in enumerate(steps) if kind not in STRAIGHTS), 0)  # not inside a run
+    runs = itertools.groupby(steps[start:] + steps[:start], key=lambda step: step[0] in STRAIGHTS)
+    return tuple(step for straight, run in runs for step in (sorted(run) if straight else run))

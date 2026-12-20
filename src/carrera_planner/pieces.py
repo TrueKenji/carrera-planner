@@ -44,6 +44,9 @@ _OTHER_ALIASES = {
 }
 
 
+CATEGORY_NAMES = {"C": "curve", "X": "crossing", "O": "looping", **{k: s.name for k, s in STRAIGHTS.items()}}
+
+
 class PieceListError(ValueError):
     """The piece list contains something that cannot be used."""
 
@@ -58,6 +61,12 @@ class Inventory:
     @property
     def parts(self) -> int:
         return self.curves + sum(self.straights.values()) + self.crossing + self.looping
+
+    @property
+    def categories(self) -> frozenset[str]:
+        """The kinds of pieces in here, one per line of a piece list: ``C``, ``X``, ``O`` and keys of STRAIGHTS."""
+        others = {"C": self.curves, "X": self.crossing, "O": self.looping}
+        return frozenset(k for k, n in {**others, **self.straights}.items() if n)
 
     def without(self, used: Inventory) -> Inventory:
         """What is left over after building something from these pieces."""
