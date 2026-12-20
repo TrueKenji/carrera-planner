@@ -35,6 +35,13 @@ def test_same_piece_on_two_lines_is_added_up():
     assert parse_piece_list("1x one third\n2x 1/3").straights == {"S114": 3}
 
 
+def test_left_over():
+    have = parse_piece_list("5x curve\n3x long\n1x looping\n1x crossing")
+    left = have.without(Inventory(4, {"S342": 2}, crossing=True))
+    assert str(left) == "1x looping, 1x curve, 1x long straight"
+    assert str(have.without(have)) == "nothing"
+
+
 @pytest.mark.parametrize(
     ("text", "message"),
     [

@@ -1,0 +1,19 @@
+13 parts, 114 x 114 cm, lap about 4.4 m, longest straight 34 cm
+left over: 1x crossing, 1x one-third straight
+the outer lane is longer: swap lanes between races
+looping: 34 cm straight before it, 0 cm after it
+careful: a curve follows directly after the looping, so brake on the way down
+
+  1  looping, track continues one track width to the left
+  2  curve left
+  3  two-third straight (228 mm)
+  4  curve left
+  5  curve right
+  6  curve left
+  7  curve left
+  8  curve right
+  9  curve left
+ 10  curve left
+ 11  curve right
+ 12  curve left
+ 13  long straight (342 mm)

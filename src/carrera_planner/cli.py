@@ -7,9 +7,10 @@ import sys
 from pathlib import Path
 
 from carrera_planner import __version__
+from carrera_planner.course import Course
 from carrera_planner.pieces import Inventory, PieceListError, parse_piece_list
 from carrera_planner.render import to_svg, to_text
-from carrera_planner.solver import Options, Result, solve
+from carrera_planner.solver import Options, solve, solve_keeping
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -26,30 +27,15 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--run-out", type=int, default=defaults.run_out_mm, metavar="MM",
                         help="straight needed after the looping (default: %(default)s)")  # fmt: skip
     parser.add_argument("--time-limit", type=float, default=defaults.time_limit, metavar="S",
-                        help="stop searching after this many seconds (default: %(default)g)")  # fmt: skip
+                        help="stop each search after this many seconds (default: %(default)g)")  # fmt: skip
     parser.add_argument("--version", action="version", version=__version__)
     return parser
 
 
-def _save(result: Result, folder: Path, top: int) -> None:
+def _save(course: Course, have: Inventory, folder: Path, name: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    for i, course in enumerate(result.courses[:top], 1):
-        (folder / f"course-{i}.svg").write_bytes(to_svg(course).encode("utf-8"))
-        (folder / f"course-{i}.txt").write_bytes(to_text(course).encode("utf-8"))
-
-
-def _summary(have: Inventory, result: Result, saved: int, folder: Path) -> str:
-    best = result.courses[0]
-    lines = [f"Found {len(result.courses)} different courses with {best.parts} of your {have.parts} parts."]
-    if result.timed_out:
-        lines.append("The time limit stopped the search, so there may be better ones (see --time-limit).")
-    if have.looping and not best.looping_run:
-        lines.append("The looping is left out: it did not fit with enough straight around it (see --run-up, --run-out).")
-    if have.crossing and not best.crossing_passes:
-        lines.append("The crossing is left out: there is no course with this many parts that drives it both ways.")
-    lines += ["", "Best course, in driving order:", "", to_text(best)]
-    lines.append(f"Saved {saved} course(s) as .svg and .txt in {folder}")
-    return "\n".join(lines)
+    (folder / f"{name}.svg").write_bytes(to_svg(course).encode("utf-8"))
+    (folder / f"{name}.txt").write_bytes(to_text(course, have).encode("utf-8"))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -65,11 +51,29 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, UnicodeDecodeError, PieceListError) as error:
         print(f"error: {args.pieces}: {error}", file=sys.stderr)
         return 2
-    result = solve(have, Options(args.run_up, args.run_out, args.time_limit))
+    options = Options(args.run_up, args.run_out, args.time_limit)
+    result = solve(have, options)
     if not result.courses:
         reason = "within the time limit" if result.timed_out else "with these pieces"
         print(f"No closed course found {reason}.", file=sys.stderr)
         return 1
-    _save(result, args.output, args.top)
-    print(_summary(have, result, min(args.top, len(result.courses)), args.output))
+
+    best = result.courses[0]
+    for i, course in enumerate(result.courses[: args.top], 1):
+        _save(course, have, args.output, f"course-{i}")
+    print(f"Found {len(result.courses)} different courses with {best.parts} of your {have.parts} parts.")
+    if result.timed_out:
+        print("The time limit stopped the search, so there may be better ones (see --time-limit).")
+    print(f"\nBest course (course-1), in driving order:\n\n{to_text(best, have)}")
+
+    left_over = have.without(best.inventory())
+    for piece in ("looping", "crossing"):
+        if getattr(left_over, piece):
+            course = solve_keeping(piece, have, options)
+            if course is None:
+                print(f"No course with the {piece} found for these pieces.\n")
+                continue
+            _save(course, have, args.output, f"course-with-{piece}")
+            print(f"Best course that keeps the {piece} (course-with-{piece}):\n\n{to_text(course, have)}")
+    print(f"Saved as .svg and .txt in {args.output}")
     return 0

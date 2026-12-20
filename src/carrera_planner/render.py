@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from carrera_planner.course import CROSSING, DIRECTIONS, LENGTH, Course, Point, Step, advance, ahead, step_cells
-from carrera_planner.pieces import CURVE_RADIUS, STRAIGHTS, UNIT_MM
+from carrera_planner.pieces import CURVE_RADIUS, STRAIGHTS, UNIT_MM, Inventory
 
 COLOR = {"C": "#4f86b8", "X": "#2b2d33", "O": "#2f8f5b", **{k: s.color for k, s in STRAIGHTS.items()}}
 NAME = {
@@ -159,17 +159,20 @@ def _part_counts(course: Course) -> list[tuple[str, int]]:
     return [(kind, n) for kind, n in counts if n]
 
 
-def to_text(course: Course) -> str:
+def to_text(course: Course, have: Inventory) -> str:
     """Build list in driving order. Plain ASCII, so it prints on every console."""
     width, depth = course.size_mm
     lines = [
         f"{course.parts} parts, {width / 10:.0f} x {depth / 10:.0f} cm, "
         f"lap about {course.lap_mm / 1000:.1f} m, longest straight {course.longest_straight_mm / 10:.0f} cm",
+        f"left over: {have.without(course.inventory())}",
         "both lanes are equally long" if course.lane_balance == 0 else "the outer lane is longer: swap lanes between races",
     ]
     if course.looping_run:
         before, after = course.looping_run
         lines.append(f"looping: {before / 10:.0f} cm straight before it, {after / 10:.0f} cm after it")
+        if not after:
+            lines.append("careful: a curve follows directly after the looping, so brake on the way down")
     lines.append("")
     numbers = {(p, d): number for number, _, p, d in course.placed}
     crossing_number = next((n for n, (kind, _), _, _ in course.placed if kind in CROSSING), None)

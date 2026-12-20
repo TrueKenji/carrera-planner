@@ -3,9 +3,10 @@
 [![tests](https://github.com/TrueKenji/carrera-planner/actions/workflows/tests.yml/badge.svg)](https://github.com/TrueKenji/carrera-planner/actions/workflows/tests.yml)
 
 You have a box of Carrera GO!!! track pieces. This tool finds closed courses that use as many of them as
-possible, and draws a numbered plan for building the best ones.
+possible, and draws a numbered plan for building the best ones. It never asks for pieces you don't have: if
+not everything fits, it leaves pieces out and tells you which.
 
-![Course with looping and crossing](examples/02-looping-and-crossing/result/course-1.svg)
+<img src="examples/02-looping/result/course-with-looping.svg" width="70%" alt="Course with looping">
 
 ## Installation
 
@@ -27,7 +28,7 @@ Write your pieces into a text file, for example `pieces.txt`:
 ```
 1x long straight
 1x two third straight
-2x one third
+1x one third
 1x crossing
 10x 90 degree curves
 1x looping
@@ -41,6 +42,9 @@ python -m carrera_planner pieces.txt
 
 It prints the build list of the best course and saves the best three in the folder `courses`: a drawing
 (`.svg`, opens in any browser) and the build list (`.txt`).
+
+If the course with the most parts leaves out your looping or crossing, you also get the best smaller course
+that keeps it, as `course-with-looping` or `course-with-crossing`.
 
 ### Pieces it knows
 
@@ -66,27 +70,27 @@ Each folder has the piece list and the result.
 | | Pieces | Result |
 |---|---|---|
 | [01-crossing](examples/01-crossing) | 10 curves, 3 straights, crossing | all 14 parts, both lanes equally long |
-| [02-looping-and-crossing](examples/02-looping-and-crossing) | the same plus a looping and a second one-third straight | all 16 parts, both lanes equally long |
+| [02-looping](examples/02-looping) | the same plus a looping | 14 parts without the looping, or 13 parts with it |
 
 <img src="examples/01-crossing/result/course-1.svg" width="60%" alt="Course with crossing">
 
 ## Rules
 
-- A crossing is always driven both ways. If that is not possible, it is left out.
-- A looping needs straight track before and after it (see `--run-up` and `--run-out`). If there is not enough,
-  it is left out. One more straight often helps: without the second one-third straight, the looping in the
-  second example does not fit.
+- Only pieces from your list are used. What does not fit is left out and listed as "left over".
+- A crossing is always driven both ways, or left out.
+- A looping needs straight track before and after it (see `--run-up` and `--run-out`). Only if there is no
+  other way to keep the looping, the straight after it is dropped. The build list then warns you.
 - The course has to close exactly, and no pieces may overlap.
 
 ## Customization
 
 | Option | Meaning | Default |
 |---|---|---|
-| `-o`, `--output` | folder for the results; files from an earlier run are overwritten | `courses` |
+| `-o`, `--output` | folder for the results; files with the same name are overwritten | `courses` |
 | `-n`, `--top` | number of courses to save | 3 |
 | `--run-up` | plain straight needed before the looping, in mm | 342 |
 | `--run-out` | plain straight needed after the looping, in mm | 114 |
-| `--time-limit` | stop searching after this many seconds | 60 |
+| `--time-limit` | stop each search after this many seconds | 60 |
 
 If cars don't make it through the looping, raise `--run-up`. With many pieces the search can hit the time
 limit. It then shows the best courses found so far, and a higher limit may find better ones.

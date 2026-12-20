@@ -1,6 +1,7 @@
 """Search for closed courses that use as many pieces as possible.
 
-A crossing is always driven both ways. If that is not possible, it is left out.
+Only pieces from the inventory are used; what does not fit is left out. A crossing is always driven both
+ways or left out.
 """
 
 from __future__ import annotations
@@ -8,7 +9,7 @@ from __future__ import annotations
 import itertools
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 
 from carrera_planner.course import (
@@ -36,6 +37,7 @@ class Options:
     run_up_mm: int = 342  # plain straight wanted before the looping
     run_out_mm: int = 114  # ... and after it
     time_limit: float = 60.0  # seconds
+    keep: str | None = None  # "looping" or "crossing": only courses that use it
 
 
 @dataclass
@@ -62,7 +64,7 @@ class _Selection:
         return self.curves + sum(self.straights) + self.crossing + self.looping
 
 
-def _selections(have: Inventory) -> list[_Selection]:
+def _selections(have: Inventory, keep: str | None = None) -> list[_Selection]:
     """All ways to leave pieces out, most parts first."""
     options = itertools.product(
         range(have.curves, 3, -1),  # fewer than four curves never close
@@ -70,7 +72,8 @@ def _selections(have: Inventory) -> list[_Selection]:
         (True, False) if have.crossing else (False,),
         (True, False) if have.looping else (False,),
     )
-    return sorted((_Selection(*o) for o in options), key=lambda s: -s.parts)
+    selections = (_Selection(*o) for o in options)
+    return sorted((s for s in selections if not keep or getattr(s, keep)), key=lambda s: -s.parts)
 
 
 @lru_cache(None)
@@ -210,7 +213,7 @@ def solve(have: Inventory, options: Options = Options()) -> Result:
     best: dict[tuple[Step, ...], Course] = {}
     timed_out = False
     try:
-        for _, group in itertools.groupby(_selections(have), key=lambda s: s.parts):
+        for _, group in itertools.groupby(_selections(have, options.keep), key=lambda s: s.parts):
             for sel in group:
                 for course in _search(sel, options, deadline):
                     key = course.canonical()
@@ -223,3 +226,16 @@ def solve(have: Inventory, options: Options = Options()) -> Result:
     finally:
         _can_close.cache_clear()
     return Result(sorted(best.values(), key=ranking), timed_out)
+
+
+def solve_keeping(piece: str, have: Inventory, options: Options = Options()) -> Course | None:
+    """The best course that uses the looping (or crossing), leaving out other pieces instead.
+
+    If there is none with enough straight after the looping, one without any straight after it is accepted.
+    The straight before it is never given up: without it, cars do not make it around.
+    """
+    for run_out in dict.fromkeys((options.run_out_mm, 0)):
+        result = solve(have, replace(options, run_out_mm=run_out, keep=piece))
+        if result.courses:
+            return result.courses[0]
+    return None

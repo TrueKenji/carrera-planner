@@ -14,8 +14,8 @@ EXAMPLES = sorted((Path(__file__).parent.parent / "examples").iterdir())
 @pytest.mark.parametrize("example", EXAMPLES, ids=lambda p: p.name)
 def test_published_examples_are_up_to_date(example, tmp_path):
     assert main([str(example / "pieces.txt"), "-o", str(tmp_path), "-n", "1"]) == 0
-    for name in ("course-1.txt", "course-1.svg"):
-        assert (tmp_path / name).read_text("utf-8") == (example / "result" / name).read_text("utf-8")
+    published = {f.name: f.read_text("utf-8") for f in (example / "result").iterdir()}
+    assert {f.name: f.read_text("utf-8") for f in tmp_path.iterdir()} == published
 
 
 def test_runs_from_any_folder_and_with_notepad_files(tmp_path):

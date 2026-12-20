@@ -59,6 +59,20 @@ class Inventory:
     def parts(self) -> int:
         return self.curves + sum(self.straights.values()) + self.crossing + self.looping
 
+    def without(self, used: Inventory) -> Inventory:
+        """What is left over after building something from these pieces."""
+        return Inventory(
+            self.curves - used.curves,
+            {k: n - used.straights.get(k, 0) for k, n in self.straights.items() if n > used.straights.get(k, 0)},
+            self.crossing and not used.crossing,
+            self.looping and not used.looping,
+        )
+
+    def __str__(self) -> str:
+        counts = [(self.looping, "looping"), (self.crossing, "crossing"), (self.curves, "curve")]
+        counts += [(n, STRAIGHTS[k].name) for k, n in self.straights.items()]
+        return ", ".join(f"{int(n)}x {name}" for n, name in counts if n) or "nothing"
+
 
 def _normalise(name: str) -> str:
     name = name.lower().replace("°", " degree ").replace("-", " ")

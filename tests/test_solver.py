@@ -4,7 +4,7 @@ import pytest
 
 from carrera_planner.course import Course
 from carrera_planner.pieces import Inventory
-from carrera_planner.solver import Options, solve
+from carrera_planner.solver import Options, solve, solve_keeping
 
 BOX = Inventory(10, {"S342": 1, "S228": 1, "S114": 1}, crossing=True)
 
@@ -55,6 +55,30 @@ def test_crossing_is_driven_both_ways_or_left_out():
 def test_looping_is_left_out_without_enough_straight():
     have = replace(BOX, looping=True)
     assert solve(have).courses[0].inventory() == BOX
+
+
+def test_smaller_course_that_keeps_the_looping():
+    have = replace(BOX, looping=True)
+    course = solve_keeping("looping", have)
+    assert course.problems() == []
+    assert course.parts == 13
+    assert course.looping_run == (342, 0)
+    assert have.without(course.inventory()) == Inventory(0, {"S114": 1}, crossing=True)
+
+
+def test_keeping_the_looping_never_gives_up_the_run_up():
+    assert solve_keeping("looping", Inventory(10, {"S228": 1, "S114": 1}, looping=True)) is None
+
+
+@pytest.mark.parametrize("curves", [4, 7, 9])
+@pytest.mark.parametrize("straights", [{"S342": 1}, {"S228": 3, "S114": 1}, {"S342": 2, "S171": 1}])
+def test_never_uses_more_than_the_inventory(curves, straights):
+    have = Inventory(curves, straights, crossing=True, looping=True)
+    for course in solve(have).courses + [c for p in ("looping", "crossing") if (c := solve_keeping(p, have))]:
+        assert course.problems() == []
+        used = course.inventory()
+        assert used.curves <= curves
+        assert all(n <= straights.get(k, 0) for k, n in used.straights.items())
 
 
 def test_run_up_and_run_out_are_respected():
