@@ -28,6 +28,11 @@ def test_problems_are_detected():
     assert "the crossing is used in two different places" in Course.from_text("XL L L XL L L").problems()
 
 
+def test_crossing_has_to_be_driven_both_ways():
+    one_way = Course.from_text("O S114 L S228 L L R R L XS L L R L S342")
+    assert one_way.problems() == ["the crossing is not driven exactly once each way"]
+
+
 def test_canonical_ignores_start_mirroring_and_direction():
     course = Course.from_text(BASIC)
     rotated = Course(course.steps[4:] + course.steps[:4])
@@ -39,6 +44,6 @@ def test_canonical_ignores_start_mirroring_and_direction():
 
 
 def test_looping_run():
-    course = Course.from_text("O S114 L S228 L L R R L XS L L R L S342")
+    course = Course.from_text("O S228 L XS S114 R R R XL R L L R L L S114 S342")
     assert course.problems() == []
-    assert course.looping_run == (342, 114)
+    assert course.looping_run == (456, 228)

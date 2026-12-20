@@ -45,8 +45,8 @@ def _summary(have: Inventory, result: Result, saved: int, folder: Path) -> str:
         lines.append("The time limit stopped the search, so there may be better ones (see --time-limit).")
     if have.looping and not best.looping_run:
         lines.append("The looping is left out: it did not fit with enough straight around it (see --run-up, --run-out).")
-    if best.crossing_passes == 1:
-        lines.append("The crossing is only driven one way, as a plain straight; its other two ends stay open.")
+    if have.crossing and not best.crossing_passes:
+        lines.append("The crossing is left out: there is no course with this many parts that drives it both ways.")
     lines += ["", "Best course, in driving order:", "", to_text(best)]
     lines.append(f"Saved {saved} course(s) as .svg and .txt in {folder}")
     return "\n".join(lines)

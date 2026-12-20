@@ -225,8 +225,8 @@ class Course:
         crossings = {crossing_cells(p, d, step[0]) for step, p, d in self.walk() if step[0] in CROSSING}
         if len(crossings) > 1:
             found.append("the crossing is used in two different places")
-        if self.crossing_passes > 2 or (self.crossing_passes == 2 and len({k for k, _ in self.steps if k in CROSSING}) < 2):
-            found.append("the same way through the crossing is used twice")
+        if sorted(k for k, _ in self.steps if k in CROSSING) not in ([], ["XL", "XS"]):
+            found.append("the crossing is not driven exactly once each way")
         covered: Counter[Point] = Counter()
         for _, step, p, d in self.placed:
             covered.update(step_cells(p, d, step))

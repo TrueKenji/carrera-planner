@@ -1,4 +1,7 @@
-"""Search for closed courses that use as many pieces as possible."""
+"""Search for closed courses that use as many pieces as possible.
+
+A crossing is always driven both ways. If that is not possible, it is left out.
+"""
 
 from __future__ import annotations
 
@@ -47,16 +50,16 @@ class _OutOfTime(Exception):
 
 @dataclass(frozen=True)
 class _Selection:
-    """Which pieces a course has to use. crossing: 0 = none, 1 = drive one way, 2 = both ways."""
+    """Which pieces a course has to use."""
 
     curves: int
     straights: tuple[int, ...]  # in the order of KEYS
-    crossing: int
+    crossing: bool
     looping: bool
 
     @property
     def parts(self) -> int:
-        return self.curves + sum(self.straights) + bool(self.crossing) + self.looping
+        return self.curves + sum(self.straights) + self.crossing + self.looping
 
 
 def _selections(have: Inventory) -> list[_Selection]:
@@ -64,14 +67,14 @@ def _selections(have: Inventory) -> list[_Selection]:
     options = itertools.product(
         range(have.curves, 3, -1),  # fewer than four curves never close
         itertools.product(*(range(have.straights.get(k, 0), -1, -1) for k in KEYS)),
-        (2, 1, 0) if have.crossing else (0,),
+        (True, False) if have.crossing else (False,),
         (True, False) if have.looping else (False,),
     )
     return sorted((_Selection(*o) for o in options), key=lambda s: -s.parts)
 
 
 @lru_cache(None)
-def _can_close(x: int, y: int, d: int, curves: int, straights: tuple[int, ...], crossing: int, passes: int) -> bool:
+def _can_close(x: int, y: int, d: int, curves: int, straights: tuple[int, ...], crossing: int) -> bool:
     """Could the remaining pieces still lead back to (0, 0) heading east, ignoring overlaps?"""
     if not curves and not any(straights) and crossing == FINISHED:
         return x == y == d == 0
@@ -83,18 +86,17 @@ def _can_close(x: int, y: int, d: int, curves: int, straights: tuple[int, ...], 
     if curves:
         for turn in (1, -1):
             (nx, ny), nd = advance((x, y), d, ("C", turn))
-            if _can_close(nx, ny, nd, curves - 1, straights, crossing, passes):
+            if _can_close(nx, ny, nd, curves - 1, straights, crossing):
                 return True
     for i, n in enumerate(straights):
         if n:
             nx, ny = ahead((x, y), d, LENGTH[KEYS[i]])
-            if _can_close(nx, ny, d, curves, _take(straights, i), crossing, passes):
+            if _can_close(nx, ny, d, curves, _take(straights, i), crossing):
                 return True
     if crossing != FINISHED:
-        after = HALF_DRIVEN if crossing == UNPLACED and passes == 2 else FINISHED
         for length in CROSSING.values():
             nx, ny = ahead((x, y), d, length)
-            if _can_close(nx, ny, d, curves, straights, after, passes):
+            if _can_close(nx, ny, d, curves, straights, crossing + 1):
                 return True
     return False
 
@@ -130,7 +132,7 @@ def _search(sel: _Selection, options: Options, deadline: float) -> Iterator[Cour
                 if not sel.looping or course.looping_run[0] >= run_up:
                     yield course
             return
-        if not _can_close(*p, d, curves, straights, crossing, sel.crossing):
+        if not _can_close(*p, d, curves, straights, crossing):
             return
         if crossing == HALF_DRIVEN and (p, d) in arms:
             if owed <= 0:
@@ -164,8 +166,7 @@ def _search(sel: _Selection, options: Options, deadline: float) -> Iterator[Cour
 
     def place_crossing(p, d, used, curves, straights, kind, steps):
         q = ahead(p, d, CROSSING[kind])
-        state, arms = (HALF_DRIVEN, _other_arms(p, d, kind)) if sel.crossing == 2 else (FINISHED, None)
-        yield from extend(q, d, used, curves, straights, state, arms, steps + ((kind, 0),), 0)
+        yield from extend(q, d, used, curves, straights, HALF_DRIVEN, _other_arms(p, d, kind), steps + ((kind, 0),), 0)
 
     origin, crossing = (0, 0), UNPLACED if sel.crossing else FINISHED
     if sel.looping:
@@ -173,8 +174,7 @@ def _search(sel: _Selection, options: Options, deadline: float) -> Iterator[Cour
         q, _ = advance(origin, 0, step)
         yield from extend(q, 0, looping_cells(origin, 0, 1), sel.curves, sel.straights, crossing, None, (step,), run_out)
     elif sel.crossing:
-        for kind in ("XL",) if sel.crossing == 2 else CROSSING:
-            yield from place_crossing(origin, 0, crossing_cells(origin, 0, kind), sel.curves, sel.straights, kind, ())
+        yield from place_crossing(origin, 0, crossing_cells(origin, 0, "XL"), sel.curves, sel.straights, "XL", ())
     elif any(sel.straights):
         i = min((i for i, n in enumerate(sel.straights) if n), key=lambda i: sel.straights[i])
         length = LENGTH[KEYS[i]]
@@ -194,7 +194,6 @@ def ranking(course: Course) -> tuple:
     width, depth = course.size_mm
     return (
         -course.parts,
-        -course.crossing_passes,  # a real crossing beats one used as a plain straight
         -min(before, 2 * after),  # room to speed up before the looping and to brake after it
         abs(course.lane_balance),  # fair lanes
         -course.longest_straight_mm,

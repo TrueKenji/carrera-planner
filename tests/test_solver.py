@@ -13,7 +13,6 @@ BOX = Inventory(10, {"S342": 1, "S228": 1, "S114": 1}, crossing=True)
     ("have", "parts", "courses", "known"),
     [
         (BOX, 14, 9, "XL L L L S114 XS R L R R S342 S228 R R L"),
-        (replace(BOX, looping=True), 15, 13, "O S114 L S228 L L R R L XS L L R L S342"),
         (
             replace(BOX, looping=True, straights={"S342": 1, "S228": 1, "S114": 2}),
             16,
@@ -47,11 +46,20 @@ def test_pieces_that_do_not_fit_are_left_out():
     assert best.inventory() == Inventory(4, {"S342": 2})
 
 
-def test_run_up_and_run_out_are_respected():
+def test_crossing_is_driven_both_ways_or_left_out():
+    """With the crossing as a plain straight, this would be an oval of six parts."""
+    best = solve(Inventory(4, {"S342": 1}, crossing=True)).courses[0]
+    assert best.inventory() == Inventory(4)
+
+
+def test_looping_is_left_out_without_enough_straight():
     have = replace(BOX, looping=True)
-    for course in solve(have, Options(run_up_mm=228, run_out_mm=228)).courses:
-        if course.looping_run:
-            assert min(course.looping_run) >= 228
+    assert solve(have).courses[0].inventory() == BOX
+
+
+def test_run_up_and_run_out_are_respected():
+    have = replace(BOX, looping=True, straights={"S342": 1, "S228": 1, "S114": 2})
+    assert {c.looping_run for c in solve(have, Options(run_up_mm=456, run_out_mm=228)).courses} == {(456, 228)}
 
 
 def test_impossible_and_time_limit():

@@ -5,7 +5,7 @@
 You have a box of Carrera GO!!! track pieces. This tool finds closed courses that use as many of them as
 possible, and draws a numbered plan for building the best ones.
 
-![Course with looping and crossing](examples/03-looping-and-crossing/result/course-1.svg)
+![Course with looping and crossing](examples/02-looping-and-crossing/result/course-1.svg)
 
 ## Installation
 
@@ -27,7 +27,7 @@ Write your pieces into a text file, for example `pieces.txt`:
 ```
 1x long straight
 1x two third straight
-1x one third
+2x one third
 1x crossing
 10x 90 degree curves
 1x looping
@@ -66,10 +66,17 @@ Each folder has the piece list and the result.
 | | Pieces | Result |
 |---|---|---|
 | [01-crossing](examples/01-crossing) | 10 curves, 3 straights, crossing | all 14 parts, both lanes equally long |
-| [02-looping](examples/02-looping) | the same plus a looping | all 15 parts, crossing used as a plain straight |
-| [03-looping-and-crossing](examples/03-looping-and-crossing) | one more one-third straight | all 16 parts, crossing driven both ways |
+| [02-looping-and-crossing](examples/02-looping-and-crossing) | the same plus a looping and a second one-third straight | all 16 parts, both lanes equally long |
 
-<img src="examples/01-crossing/result/course-1.svg" width="48%" alt="Course with crossing"> <img src="examples/02-looping/result/course-1.svg" width="48%" alt="Course with looping">
+<img src="examples/01-crossing/result/course-1.svg" width="60%" alt="Course with crossing">
+
+## Rules
+
+- A crossing is always driven both ways. If that is not possible, it is left out.
+- A looping needs straight track before and after it (see `--run-up` and `--run-out`). If there is not enough,
+  it is left out. One more straight often helps: without the second one-third straight, the looping in the
+  second example does not fit.
+- The course has to close exactly, and no pieces may overlap.
 
 ## Customization
 
@@ -89,8 +96,8 @@ In the code:
 - **Other straights:** add a line to `STRAIGHTS` in [pieces.py](src/carrera_planner/pieces.py). The length
   has to be a multiple of 57 mm.
 - **What counts as the best course:** change the order in `ranking` in
-  [solver.py](src/carrera_planner/solver.py). At the moment it is: most parts, crossing driven both ways,
-  room around the looping, equally long lanes, longest straight, compact size.
+  [solver.py](src/carrera_planner/solver.py). At the moment it is: most parts, room around the
+  looping, equally long lanes, longest straight, compact size.
 - **Colours:** the straights in `pieces.py`, everything else in [render.py](src/carrera_planner/render.py).
 
 ## Limits
