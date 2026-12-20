@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "carrera-planner"
+dynamic = ["version"]
+description = "Plan closed Carrera GO!!! slot car courses from the track pieces you own"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "TrueKenji" }]
+requires-python = ">=3.10"
+keywords = ["carrera", "slot-car", "track-planner", "layout"]
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Games/Entertainment",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+carrera-planner = "carrera_planner.cli:main"
+
+[project.urls]
+Repository = "https://github.com/TrueKenji/carrera-planner"
+
+[tool.hatch.version]
+path = "src/carrera_planner/__init__.py"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008", "B905"]

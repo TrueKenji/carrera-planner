@@ -1,0 +1,21 @@
+16 parts, 148 x 80 cm, lap about 5.1 m, longest straight 46 cm
+both lanes are equally long
+looping: 46 cm straight before it, 23 cm after it
+
+  1  looping, track continues one track width to the left
+  2  two-third straight (228 mm)
+  3  curve left
+  4  crossing, along its short side
+  5  one-third straight (114 mm)
+  6  curve right
+  7  curve right
+  8  curve right
+  4  crossing, along its long side (second pass)
+  9  curve right
+ 10  curve left
+ 11  curve left
+ 12  curve right
+ 13  curve left
+ 14  curve left
+ 15  long straight (342 mm)
+ 16  one-third straight (114 mm)
