@@ -171,8 +171,6 @@ def to_text(course: Course, have: Inventory) -> str:
     if course.looping_run:
         before, after = course.looping_run
         lines.append(f"looping: {before / 10:.0f} cm straight before it, {after / 10:.0f} cm after it")
-        if not after:
-            lines.append("careful: a curve follows directly after the looping, so brake on the way down")
     lines.append("")
     numbers = {(p, d): number for number, _, p, d in course.placed}
     crossing_number = next((n for n, (kind, _), _, _ in course.placed if kind in CROSSING), None)

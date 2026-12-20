@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 
 from carrera_planner.cli import main
+from carrera_planner.course import Course
+from carrera_planner.render import to_svg
 
 EXAMPLES = sorted((Path(__file__).parent.parent / "examples").iterdir())
 
@@ -39,8 +41,41 @@ def test_old_results_are_removed_but_nothing_else(tmp_path):
         (tmp_path / name).write_text("old", "utf-8")
     assert main([str(pieces), "-o", str(tmp_path)]) == 0
     assert {f.name for f in tmp_path.iterdir()} == {
-        "pieces.txt", "course-1.svg", "course-1.txt", "course-notes.txt", "holiday.svg",
+        "pieces.txt", "course-overview.txt", "course-1.svg", "course-1.txt", "course-notes.txt", "holiday.svg",
     }  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("pieces", "expected"),
+    [
+        ("10x curve\n1x long\n1x 2/3\n1x 1/3\n1x crossing\n1x looping", "The looping cannot be used: it needs 34 cm"),
+        ("4x curve\n1x crossing", "The crossing cannot be used"),
+        ("6x curve\n2x long\n1x half", "The half straight cannot be used"),
+    ],
+)
+def test_says_clearly_when_a_kind_of_piece_cannot_be_used(pieces, expected, tmp_path, capsys):
+    file = tmp_path / "pieces.txt"
+    file.write_text(pieces, "utf-8")
+    assert main([str(file), "-o", str(tmp_path)]) == 0
+    shown = capsys.readouterr().out
+    assert "PLEASE NOTE: no course can contain every kind of piece you have." in shown
+    assert expected in shown
+    assert (tmp_path / "course-overview.txt").read_text("utf-8") in shown
+
+
+def test_no_note_when_every_kind_is_used(tmp_path, capsys):
+    file = tmp_path / "pieces.txt"
+    file.write_text("8x curve\n2x 1/3\n1x crossing", "utf-8")
+    assert main([str(file), "-o", str(tmp_path)]) == 0
+    shown = capsys.readouterr().out
+    assert "PLEASE NOTE" not in shown
+    assert "Largest course with every kind: 9 parts, left over: 2x curve" in shown
+    ET.parse(tmp_path / "course-with-every-kind.svg")
+
+
+@pytest.mark.parametrize("exit_side", ["O", "O>"])
+def test_looping_drawing_is_valid_svg(exit_side):
+    ET.fromstring(to_svg(Course.from_text(f"{exit_side} S228 L XS S114 R R R XL R L L R L L S114 S342")))
 
 
 def test_limit_per_group(tmp_path, capsys):

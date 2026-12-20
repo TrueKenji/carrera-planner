@@ -8,7 +8,6 @@ from collections import Counter
 
 from carrera_planner.course import Course, advance
 from carrera_planner.pieces import Inventory
-from carrera_planner.solver import Options
 
 
 def _orders(pool: Counter, p, d, steps):
@@ -24,7 +23,7 @@ def _orders(pool: Counter, p, d, steps):
             yield from _orders(rest, *advance(p, d, step), (*steps, step))
 
 
-def all_courses(have: Inventory, options: Options) -> dict[int, dict]:
+def all_courses(have: Inventory) -> dict[int, dict]:
     """Every course for every selection of pieces: {number of parts: {canonical form: course}}."""
     found: dict[int, dict] = {}
     keys = list(have.straights)
@@ -53,12 +52,5 @@ def all_courses(have: Inventory, options: Options) -> dict[int, dict]:
             course = Course(steps)
             if course.problems():
                 continue
-            if looping and not _enough_straight(course, options):
-                continue
             found.setdefault(course.parts, {})[course.canonical()] = course
     return found
-
-
-def _enough_straight(course: Course, options: Options) -> bool:
-    before, after = course.looping_run
-    return before >= options.run_up_mm and after >= options.run_out_mm

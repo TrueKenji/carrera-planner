@@ -16,6 +16,8 @@ CROSSING_LONG, CROSSING_SHORT = 6, 2  # 342 x 114 mm
 LOOP_REACH = 3  # the ring reaches 171 mm either way from its joint
 LOOP_SUPPORT = 1  # 57 mm kept free beyond each end of the ring for its feet
 LOOP_DRIVEN_MM = 1136  # distance driven inside the ring
+LOOP_RUN_UP_MM = 342  # plain straight required directly before the looping: one long straight or shorter ones
+LOOP_RUN_OUT_MM = 114  # ... and directly after it
 
 
 @dataclass(frozen=True)

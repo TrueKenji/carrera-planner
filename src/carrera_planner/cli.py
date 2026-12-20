@@ -9,13 +9,12 @@ from pathlib import Path
 
 from carrera_planner import __version__
 from carrera_planner.course import Course
-from carrera_planner.pieces import CATEGORY_NAMES, Inventory, PieceListError, parse_piece_list
+from carrera_planner.pieces import CATEGORY_NAMES, LOOP_RUN_OUT_MM, LOOP_RUN_UP_MM, Inventory, PieceListError, parse_piece_list
 from carrera_planner.render import to_svg, to_text
-from carrera_planner.solver import Options, Result, solve
+from carrera_planner.solver import Result, solve
 
 
 def _parser() -> argparse.ArgumentParser:
-    defaults = Options()
     parser = argparse.ArgumentParser(
         prog="carrera-planner",
         description="Find closed Carrera GO!!! courses that use as many of your track pieces as possible.",
@@ -24,11 +23,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("-o", "--output", type=Path, default=Path("courses"), help="folder for the results (default: ./courses)")
     parser.add_argument("-n", "--max", type=int, default=100, metavar="N",
                         help="save at most N courses for each set of left-over pieces (default: %(default)s)")  # fmt: skip
-    parser.add_argument("--run-up", type=int, default=defaults.run_up_mm, metavar="MM",
-                        help="straight needed before the looping (default: %(default)s)")  # fmt: skip
-    parser.add_argument("--run-out", type=int, default=defaults.run_out_mm, metavar="MM",
-                        help="straight needed after the looping (default: %(default)s)")  # fmt: skip
-    parser.add_argument("--time-limit", type=float, default=defaults.time_limit, metavar="S",
+    parser.add_argument("--time-limit", type=float, default=60.0, metavar="S",
                         help="stop each search after this many seconds (default: %(default)g)")  # fmt: skip
     parser.add_argument("--version", action="version", version=__version__)
     return parser
@@ -37,7 +32,7 @@ def _parser() -> argparse.ArgumentParser:
 def _remove_old_results(folder: Path) -> None:
     """Remove files this tool saved earlier, so that plans for different piece lists never get mixed up."""
     for file in folder.glob("course-*"):
-        if re.fullmatch(r"course-(\d+|with-[a-z-]+)\.(svg|txt)", file.name):
+        if re.fullmatch(r"course-(\d+|with-[a-z-]+|overview)\.(svg|txt)", file.name):
             file.unlink()
 
 
@@ -53,39 +48,68 @@ def _save(course: Course, have: Inventory, folder: Path, name: str) -> str:
     )
 
 
-def _report(result: Result, have: Inventory, folder: Path, limit: int) -> None:
+def _why_not(category: str) -> str:
+    if category == "O":
+        return (
+            f"The looping cannot be used: it needs {LOOP_RUN_UP_MM / 10:.0f} cm of straight directly before it and "
+            f"{LOOP_RUN_OUT_MM / 10:.0f} cm directly after it, and no closed course with your pieces has that."
+        )
+    if category == "X":
+        return "The crossing cannot be used: no closed course with your pieces drives it both ways."
+    return f"The {CATEGORY_NAMES[category]} cannot be used: it does not fit into any closed course with your pieces."
+
+
+def _missing_kinds(result: Result, have: Inventory) -> list[str]:
+    """Explain why there is no course with every kind of piece. Empty if there is one."""
+    if result.complete or any(course.inventory().categories == have.categories for course in result.courses):
+        return []
+    if result.timed_out:
+        lines = ["PLEASE NOTE: no course with every kind of piece was found before the time limit. There may be one."]
+        lines += [f"The {CATEGORY_NAMES[c]} is in none of the courses found so far." for c in result.uncovered]
+    else:
+        lines = ["PLEASE NOTE: no course can contain every kind of piece you have. All combinations were checked."]
+        lines += [_why_not(c) for c in result.uncovered]
+    if not result.covering and not result.uncovered:
+        lines.append("Each kind is in at least one of the courses above, but never all in the same one.")
+    return lines
+
+
+def _save_all(result: Result, have: Inventory, folder: Path, limit: int) -> str:
+    """Save every course and return the overview, which is saved as well."""
     folder.mkdir(parents=True, exist_ok=True)
     _remove_old_results(folder)
     groups: dict[str, list[Course]] = {}
     for course in result.courses:
         groups.setdefault(str(have.without(course.inventory())), []).append(course)
 
-    print(f"{result.courses[0].parts} of your {have.parts} parts can be used, in {len(result.courses)} different courses.")
+    total = len(result.courses)
+    ways = "one course" if total == 1 else f"{total} different courses"
+    lines = [f"{result.courses[0].parts} of your {have.parts} parts can be used, in {ways}."]
     if result.timed_out:
-        print("The time limit stopped the search, so there may be more or better ones (see --time-limit).")
+        lines.append("The time limit stopped the search, so there may be more or better ones (see --time-limit).")
     number, digits = 0, len(str(sum(min(len(g), limit) for g in groups.values())))
     for left_over, courses in groups.items():
-        print(f"\nLeft over: {left_over}")
+        lines += ["", f"Left over: {left_over}"]
         for course in courses[:limit]:
             number += 1
-            print(_save(course, have, folder, f"course-{number:0{digits}}"))
+            lines.append(_save(course, have, folder, f"course-{number:0{digits}}"))
         if len(courses) > limit:
-            print(f"  ... and {len(courses) - limit} more that were not saved (see --max)")
+            lines.append(f"  ... and {len(courses) - limit} more that were not saved (see --max)")
 
-    def extra(title: str, course: Course, name: str) -> None:
-        print(f"\n{title}: {course.parts} parts, left over: {have.without(course.inventory())}")
-        print(_save(course, have, folder, name))
-
+    note = _missing_kinds(result, have)
+    if note:
+        lines += ["", *note]
+    extras = {CATEGORY_NAMES[category]: course for category, course in result.covering.items()}
     if result.complete:
-        extra("Largest course with every kind of piece", result.complete, "course-with-every-kind")
-    elif all(course.inventory().categories != have.categories for course in result.courses):
-        print("\nNo course with every kind of piece was found.")
-    for category, course in result.covering.items():
-        name = CATEGORY_NAMES[category]
-        extra(f"Largest course with the {name}", course, f"course-with-{name.replace(' ', '-')}")
-    for category in result.uncovered:
-        print(f"\nNo course found with the {CATEGORY_NAMES[category]}.")
-    print(f"\nDrawings (.svg) and build lists (.txt) are in {folder}")
+        extras["every kind"] = result.complete
+    for name, course in extras.items():
+        left_over = have.without(course.inventory())
+        title = name if result.complete else f"the {name}"
+        lines += ["", f"Largest course with {title}: {course.parts} parts, left over: {left_over}"]
+        lines.append(_save(course, have, folder, f"course-with-{name.replace(' ', '-')}"))
+    overview = "\n".join(lines) + "\n"
+    (folder / "course-overview.txt").write_bytes(overview.encode("utf-8"))
+    return overview
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -101,11 +125,11 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, UnicodeDecodeError, PieceListError) as error:
         print(f"error: {args.pieces}: {error}", file=sys.stderr)
         return 2
-    options = Options(args.run_up, args.run_out, args.time_limit)
-    result = solve(have, options)
+    result = solve(have, args.time_limit)
     if not result.courses:
         reason = "within the time limit" if result.timed_out else "with these pieces"
         print(f"No closed course found {reason}.", file=sys.stderr)
         return 1
-    _report(result, have, args.output, args.max)
+    print(_save_all(result, have, args.output, args.max))
+    print(f"Drawings (.svg), build lists and this overview (.txt) are in {args.output}")
     return 0

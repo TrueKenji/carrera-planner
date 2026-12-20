@@ -19,6 +19,8 @@ from carrera_planner.pieces import (
     CURVE_RADIUS,
     LOOP_DRIVEN_MM,
     LOOP_REACH,
+    LOOP_RUN_OUT_MM,
+    LOOP_RUN_UP_MM,
     LOOP_SUPPORT,
     STRAIGHTS,
     TRACK_WIDTH,
@@ -227,6 +229,8 @@ class Course:
             found.append("the crossing is used in two different places")
         if sorted(k for k, _ in self.steps if k in CROSSING) not in ([], ["XL", "XS"]):
             found.append("the crossing is not driven exactly once each way")
+        if self.looping_run and (self.looping_run[0] < LOOP_RUN_UP_MM or self.looping_run[1] < LOOP_RUN_OUT_MM):
+            found.append("not enough straight before or after the looping")
         covered: Counter[Point] = Counter()
         for _, step, p, d in self.placed:
             covered.update(step_cells(p, d, step))

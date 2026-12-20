@@ -7,7 +7,8 @@ What ``solve`` returns, for an inventory of n pieces:
 2. If none of them contains every category of piece: the largest course that does, with m < k pieces.
 3. If no such course exists at all: for each category missing in 1, the largest course that contains it.
 
-A crossing is always driven both ways or left out.
+Fixed rules, never relaxed to fit in more pieces: a crossing is driven both ways, and a looping has
+LOOP_RUN_UP_MM of straight before it and LOOP_RUN_OUT_MM after it.
 """
 
 from __future__ import annotations
@@ -31,18 +32,20 @@ from carrera_planner.course import (
     looping_cells,
     straight_cells,
 )
-from carrera_planner.pieces import CROSSING_LONG, CROSSING_SHORT, CURVE_RADIUS, STRAIGHTS, UNIT_MM, Inventory
+from carrera_planner.pieces import (
+    CROSSING_LONG,
+    CROSSING_SHORT,
+    CURVE_RADIUS,
+    LOOP_RUN_OUT_MM,
+    LOOP_RUN_UP_MM,
+    STRAIGHTS,
+    UNIT_MM,
+    Inventory,
+)
 
 KEYS = tuple(STRAIGHTS)
 OTHER_WAY = {"XL": "XS", "XS": "XL"}
 UNPLACED, HALF_DRIVEN, FINISHED = range(3)  # what is still to be done with the crossing
-
-
-@dataclass(frozen=True)
-class Options:
-    run_up_mm: int = 342  # plain straight wanted before the looping
-    run_out_mm: int = 0  # ... and after it; by default more is preferred (see ranking), but not required
-    time_limit: float = 60.0  # seconds for each search
 
 
 @dataclass
@@ -128,13 +131,13 @@ def _other_arms(p: Point, d: int, kind: str) -> dict[tuple[Point, int], str]:
     return {(ahead(middle, side, -half), side): other, (ahead(middle, side, half), (side + 2) % 4): other}
 
 
-def _search(sel: _Selection, options: Options, deadline: float) -> Iterator[Course]:
+def _search(sel: _Selection, deadline: float) -> Iterator[Course]:
     """All closed courses using exactly the selected pieces.
 
     The first piece is fixed at the origin heading east. Any piece of a closed course can be the
     first one, so take the rarest kind. Mirror images are skipped where that is easy to do.
     """
-    run_out, run_up = -(-options.run_out_mm // UNIT_MM), options.run_up_mm
+    run_out = -(-LOOP_RUN_OUT_MM // UNIT_MM)
     ticks = itertools.count()
 
     def extend(p, d, used, curves, straights, crossing, arms, steps, owed):
@@ -144,7 +147,7 @@ def _search(sel: _Selection, options: Options, deadline: float) -> Iterator[Cour
         if not curves and not any(straights) and crossing == FINISHED:
             if p == (0, 0) and d == 0:
                 course = Course(steps)
-                if not sel.looping or course.looping_run[0] >= run_up:
+                if not sel.looping or course.looping_run[0] >= LOOP_RUN_UP_MM:
                     yield course
             return
         if not _can_close(*p, d, curves, straights, crossing):
@@ -219,16 +222,16 @@ def ranking(course: Course) -> tuple:
     )
 
 
-def _largest(have: Inventory, options: Options, required: frozenset[str] = frozenset()) -> tuple[list[Course], bool]:
+def _largest(have: Inventory, time_limit: float, required: frozenset[str] = frozenset()) -> tuple[list[Course], bool]:
     """All courses with the most pieces that contain the required categories, and whether time ran out."""
-    deadline = time.monotonic() + options.time_limit
+    deadline = time.monotonic() + time_limit
     best: dict[tuple[Step, ...], Course] = {}
     timed_out = False
     selections = [s for s in _selections(have) if required <= s.categories]
     try:
         for _, group in itertools.groupby(selections, key=lambda s: s.parts):
             for selection in group:
-                for course in _search(selection, options, deadline):
+                for course in _search(selection, deadline):
                     key = course.canonical()
                     if key not in best or ranking(course) < ranking(best[key]):
                         best[key] = course
@@ -241,16 +244,16 @@ def _largest(have: Inventory, options: Options, required: frozenset[str] = froze
     return sorted(best.values(), key=ranking), timed_out
 
 
-def solve(have: Inventory, options: Options = Options()) -> Result:
-    """See the top of this file for what is returned."""
-    courses, timed_out = _largest(have, options)
+def solve(have: Inventory, time_limit: float = 60.0) -> Result:
+    """See the top of this file for what is returned. The time limit in seconds applies to each search."""
+    courses, timed_out = _largest(have, time_limit)
     result = Result(courses, timed_out=timed_out)
     every = have.categories
     if not courses or any(c.inventory().categories == every for c in courses):
         return result
 
     def best_with(required: frozenset[str]) -> Course | None:
-        found, out_of_time = _largest(have, options, required)
+        found, out_of_time = _largest(have, time_limit, required)
         result.timed_out |= out_of_time
         return found[0] if found else None
 

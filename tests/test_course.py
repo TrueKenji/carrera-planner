@@ -30,6 +30,7 @@ def test_problems_are_detected():
 
 def test_crossing_has_to_be_driven_both_ways():
     one_way = Course.from_text("O S114 L S228 L L R R L XS L L R L S342")
+    assert one_way.looping_run == (342, 114)
     assert one_way.problems() == ["the crossing is not driven exactly once each way"]
 
 
@@ -42,6 +43,12 @@ def test_canonical_ignores_trivial_variants():
     other = Course.from_text("XL L L L S114 XS S342 R R L R S228 R R L")
     assert len({c.canonical() for c in (course, rotated, mirrored, backwards, swapped)}) == 1
     assert other.canonical() != course.canonical()
+
+
+def test_looping_needs_straight_on_both_sides():
+    message = "not enough straight before or after the looping"
+    assert Course.from_text("O L S228 L R L L R L L R L S342").problems() == [message]  # nothing after it
+    assert Course.from_text("O S342 R L R R L R R S228 L R R").problems() == [message]  # nothing before it
 
 
 def test_looping_run():

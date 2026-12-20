@@ -6,7 +6,7 @@ You have a box of Carrera GO!!! track pieces. This tool finds closed courses tha
 possible, and draws a numbered plan for building the best ones. It never asks for pieces you don't have: if
 not everything fits, it leaves pieces out and tells you which.
 
-<img src="examples/02-looping/result/course-with-looping.svg" width="70%" alt="Course with looping">
+<img src="examples/01-crossing/result/course-1.svg" width="70%" alt="Course with crossing">
 
 ## Installation
 
@@ -41,7 +41,7 @@ python -m carrera_planner pieces.txt
 ```
 
 It prints an overview and saves each course in the folder `courses`: a drawing (`.svg`, opens in any
-browser) and the build list (`.txt`).
+browser) and the build list (`.txt`). The overview is saved too, as `course-overview.txt`.
 
 ### Which courses you get
 
@@ -50,8 +50,9 @@ browser) and the build list (`.txt`).
    pieces, grouped by what is left over.
 3. If none of these contains every kind of piece you have, you also get the largest course that does, as
    `course-with-every-kind`.
-4. If there is no such course at all, you get the largest course for each missing kind, for example
-   `course-with-looping`.
+4. Sometimes no course can contain every kind of piece. Then the overview clearly says so. For each kind that
+   is missing in step 2, you get the largest course with it, for example `course-with-looping`, or the reason
+   why it cannot be used.
 
 Each line of your list is one kind of piece. Courses that are basically the same are shown once: rotated,
 mirrored, driven the other way round, or with neighbouring straights swapped.
@@ -80,17 +81,17 @@ Each folder has the piece list and the result.
 | | Pieces | Result |
 |---|---|---|
 | [01-crossing](examples/01-crossing) | 10 curves, 3 straights, crossing | 7 courses with all 14 parts |
-| [02-looping](examples/02-looping) | the same plus a looping | 7 courses with 14 parts without the looping, and one with 13 parts that has it |
-
-<img src="examples/01-crossing/result/course-1.svg" width="60%" alt="Course with crossing">
+| [02-looping](examples/02-looping) | the same plus a looping | 7 courses with 14 parts, and [a note](examples/02-looping/result/course-overview.txt) why the looping cannot be used |
 
 ## Rules
 
 - Only pieces from your list are used. What does not fit is left out and listed as "left over".
 - A crossing is always driven both ways, or left out.
-- A looping needs 342 mm of straight track before it, otherwise cars are too slow (see `--run-up`). Courses
-  with straight track after it are preferred. If a curve follows directly, the build list warns you.
+- A looping has at least 342 mm of straight track directly before it (one long straight, or shorter ones that
+  add up to it) and at least 114 mm directly after it.
 - The course has to close exactly, and no pieces may overlap.
+
+These rules are never relaxed, even if that means using fewer pieces.
 
 ## Customization
 
@@ -98,17 +99,17 @@ Each folder has the piece list and the result.
 |---|---|---|
 | `-o`, `--output` | folder for the results; results of an earlier run in it are replaced | `courses` |
 | `-n`, `--max` | number of courses to save for each set of left-over pieces | 100 |
-| `--run-up` | plain straight needed before the looping, in mm | 342 |
-| `--run-out` | plain straight needed after the looping, in mm | 0 |
 | `--time-limit` | stop each search after this many seconds | 60 |
 
-If cars don't make it through the looping, raise `--run-up`. With many pieces the search can hit the time
-limit. It then shows the best courses found so far, and a higher limit may find better ones.
+With many pieces the search can hit the time limit. It then shows the best courses found so far, and a higher
+limit may find better ones.
 
 In the code:
 
 - **Other straights:** add a line to `STRAIGHTS` in [pieces.py](src/carrera_planner/pieces.py). The length
   has to be a multiple of 57 mm.
+- **Straight around the looping:** `LOOP_RUN_UP_MM` and `LOOP_RUN_OUT_MM` in the same file. Raise the first one
+  if your cars don't make it through.
 - **What counts as the best course:** change the order in `ranking` in
   [solver.py](src/carrera_planner/solver.py). At the moment it is: most parts, room around the
   looping, equally long lanes, longest straight, compact size.
