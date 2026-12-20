@@ -1,13 +1,13 @@
 14 of your 15 parts can be used, in 7 different courses.
 
 Left over: 1x looping
-  course-1: 114 x 103 cm, lap 3.8 m, longest straight 57 cm, equal lanes
+  course-1: 103 x 114 cm, lap 3.8 m, longest straight 57 cm, equal lanes
   course-2: 80 x 137 cm, lap 3.8 m, longest straight 57 cm, equal lanes
-  course-3: 114 x 103 cm, lap 3.8 m, longest straight 34 cm, equal lanes
+  course-3: 103 x 114 cm, lap 3.8 m, longest straight 34 cm, equal lanes
   course-4: 80 x 137 cm, lap 3.8 m, longest straight 34 cm, equal lanes
   course-5: 80 x 137 cm, lap 3.8 m, longest straight 34 cm, equal lanes
   course-6: 80 x 137 cm, lap 3.8 m, longest straight 34 cm, equal lanes
-  course-7: 114 x 137 cm, lap 3.8 m, longest straight 34 cm, equal lanes
+  course-7: 137 x 114 cm, lap 3.8 m, longest straight 34 cm, equal lanes
 
 PLEASE NOTE: no course can contain every kind of piece you have. All combinations were checked.
 The looping cannot be used: it needs 34 cm of straight directly before it and 11 cm directly after it, and no closed course with your pieces has that.

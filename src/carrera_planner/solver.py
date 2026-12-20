@@ -2,8 +2,9 @@
 
 What ``solve`` returns, for an inventory of n pieces:
 
-1. All courses with k pieces, where k <= n is the largest number that works. They may leave out different
-   pieces. Trivial variants of a course (see Course.canonical) count once.
+1. Courses with k pieces, where k <= n is the largest number that works. They may leave out different
+   pieces. Trivial variants of a course (see Course.canonical) count once. For a shape (see shapes.py) with
+   up to MAX_PER_SHAPE courses these are all of them, otherwise those with the longest straights.
 2. If none of them contains every category of piece: the largest course that does, with m < k pieces.
 3. If no such course exists at all: for each category missing in 1, the largest course that contains it.
 
@@ -18,46 +19,32 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import lru_cache
+from operator import mul
 
-from carrera_planner.course import (
-    CROSSING,
-    LENGTH,
-    Course,
-    Point,
-    Step,
-    advance,
-    ahead,
-    crossing_cells,
-    curve_cells,
-    looping_cells,
-    straight_cells,
-)
-from carrera_planner.pieces import (
-    CROSSING_LONG,
-    CROSSING_SHORT,
-    CURVE_RADIUS,
-    LOOP_RUN_OUT_MM,
-    LOOP_RUN_UP_MM,
-    STRAIGHTS,
-    UNIT_MM,
-    Inventory,
-)
+from carrera_planner.course import CROSSING, DIRECTIONS, LENGTH, Course, Point, Step, advance, ahead, step_cells, straight_cells
+from carrera_planner.pieces import STRAIGHTS, Inventory
+from carrera_planner.shapes import Frame, frame, shapes
 
 KEYS = tuple(STRAIGHTS)
-OTHER_WAY = {"XL": "XS", "XS": "XL"}
-UNPLACED, HALF_DRIVEN, FINISHED = range(3)  # what is still to be done with the crossing
+LENGTHS = tuple(LENGTH[k] for k in KEYS)
+MAX_PER_SHAPE = 50
+ENOUGH_SHAPES = 300  # stop when courses with this many shapes are found
+EFFORT = 1000  # placements to try when listing all courses of a shape ...
+EFFORT_PER_GAP = 50  # ... and when looking for a single one. Both grow while nothing is found.
 
 
 @dataclass
 class Result:
-    courses: list[Course] = field(default_factory=list)  # all with the most pieces, best first
+    courses: list[Course] = field(default_factory=list)  # with the most pieces, best first
     complete: Course | None = None  # the largest course with every category, if none of the above has them all
     covering: dict[str, Course] = field(default_factory=dict)  # only if no complete course exists: by category
-    uncovered: list[str] = field(default_factory=list)  # categories that fit into no course at all
-    timed_out: bool = False
+    uncovered: list[str] = field(default_factory=list)  # categories that were found in no course at all
+    all_checked: bool = True  # False: there are or may be more courses with that many pieces
+    largest_proven: bool = True  # False: there may be courses with more pieces
+    missing_proven: bool = True  # False: a course with every category may exist although none was found
 
 
-class _OutOfTime(Exception):
+class _TooHard(Exception):
     pass
 
 
@@ -91,119 +78,109 @@ def _selections(have: Inventory) -> list[_Selection]:
     return sorted((_Selection(*o) for o in options), key=lambda s: -s.parts)
 
 
-@lru_cache(None)
-def _can_close(x: int, y: int, d: int, curves: int, straights: tuple[int, ...], crossing: int) -> bool:
-    """Could the remaining pieces still lead back to (0, 0) heading east, ignoring overlaps?"""
-    if not curves and not any(straights) and crossing == FINISHED:
-        return x == y == d == 0
-    reach = 2 * CURVE_RADIUS * curves + sum(n * LENGTH[k] for k, n in zip(KEYS, straights))
-    if crossing != FINISHED:
-        reach += CROSSING_LONG + CROSSING_SHORT
-    if abs(x) + abs(y) > reach:
+def _can_close(needs: tuple[Point, ...], headings: tuple[int, ...], straights: tuple[int, ...]) -> bool:
+    """Could these straights, put in any of the headings, add up to what is needed? Ignores overlaps."""
+    total = sum(map(mul, straights, LENGTHS))
+    distance = sum([abs(x) + abs(y) for x, y in needs])
+    if distance > total or (total - distance) % 2:
         return False
-    if curves:
-        for turn in (1, -1):
-            (nx, ny), nd = advance((x, y), d, ("C", turn))
-            if _can_close(nx, ny, nd, curves - 1, straights, crossing):
-                return True
-    for i, n in enumerate(straights):
-        if n:
-            nx, ny = ahead((x, y), d, LENGTH[KEYS[i]])
-            if _can_close(nx, ny, d, curves, _take(straights, i), crossing):
-                return True
-    if crossing != FINISHED:
-        for length in CROSSING.values():
-            nx, ny = ahead((x, y), d, length)
-            if _can_close(nx, ny, d, curves, straights, crossing + 1):
-                return True
-    return False
+    if not total:
+        return True
+    # Where both directions of an axis are available, only the distance matters. This makes the cache smaller.
+    alike = [(abs(x) if h & 5 == 5 else x, abs(y) if h & 10 == 10 else y) for (x, y), h in zip(needs, headings)]
+    return _can_add_up(tuple(alike), headings, straights)
 
 
-def _take(straights: tuple[int, ...], i: int) -> tuple[int, ...]:
-    return straights[:i] + (straights[i] - 1,) + straights[i + 1 :]
+@lru_cache(None)
+def _can_add_up(needs: tuple[Point, ...], headings: tuple[int, ...], straights: tuple[int, ...]) -> bool:
+    i = next(i for i, n in enumerate(straights) if n)
+    rest = (*straights[:i], straights[i] - 1, *straights[i + 1 :])
+    options = []
+    for part, (x, y) in enumerate(needs):
+        for d in range(4):
+            if headings[part] >> d & 1:
+                towards = x * DIRECTIONS[d][0] + y * DIRECTIONS[d][1]
+                options.append((abs(towards - LENGTHS[i]) - abs(towards), part, d))
+    return any(_can_close(_less(needs, part, d, LENGTHS[i]), headings, rest) for _, part, d in sorted(options))
 
 
-def _other_arms(p: Point, d: int, kind: str) -> dict[tuple[Point, int], str]:
-    """Where, and with which heading, the not yet driven way through the crossing can be entered."""
-    side, other = (d + 1) % 4, OTHER_WAY[kind]
-    middle = ahead(p, d, CROSSING[kind] // 2)
-    half = CROSSING[other] // 2
-    return {(ahead(middle, side, -half), side): other, (ahead(middle, side, half), (side + 2) % 4): other}
+def _less(needs: tuple[Point, ...], part: int, d: int, length: int) -> tuple[Point, ...]:
+    """What is still needed after driving straight on in one part of the course."""
+    (x, y), (dx, dy) = needs[part], DIRECTIONS[d]
+    return (*needs[:part], (x - dx * length, y - dy * length), *needs[part + 1 :])
 
 
-def _search(sel: _Selection, deadline: float) -> Iterator[Course]:
-    """All closed courses using exactly the selected pieces.
+@lru_cache(10_000)
+def _runs(straights: tuple[int, ...]) -> list[tuple[int, list[tuple[tuple[int, ...], tuple[Step, ...]]]]]:
+    """All ways to take some of the straights for one gap, by length, longest first: what is left, and the steps."""
+    runs: dict[int, list] = {}
+    for taken in itertools.product(*(range(n + 1) for n in straights)):
+        left = tuple(n - t for n, t in zip(straights, taken))
+        steps = tuple((k, 0) for k, t in zip(KEYS, taken) for _ in range(t))
+        runs.setdefault(sum(map(mul, taken, LENGTHS)), []).append((left, steps))
+    return [(length, sorted(runs[length], key=lambda run: len(run[1]))) for length in sorted(runs, reverse=True)]
 
-    The first piece is fixed at the origin heading east. Any piece of a closed course can be the
-    first one, so take the rarest kind. Mirror images are skipped where that is easy to do.
-    """
-    run_out = -(-LOOP_RUN_OUT_MM // UNIT_MM)
-    ticks = itertools.count()
 
-    def extend(p, d, used, curves, straights, crossing, arms, steps, owed):
-        """owed: straight still required directly after the looping."""
-        if next(ticks) % 1024 == 0 and time.monotonic() > deadline:
-            raise _OutOfTime
-        if not curves and not any(straights) and crossing == FINISHED:
-            if p == (0, 0) and d == 0:
-                course = Course(steps)
-                if not sel.looping or course.looping_run[0] >= LOOP_RUN_UP_MM:
-                    yield course
+def _fill(frame: Frame, straights: tuple[int, ...], effort: float) -> Iterator[Course]:
+    """All courses with this shape and exactly these straights, starting with the longest first gap."""
+    used: set[Point] = set()
+    tried = 0
+
+    def extend(i: int, p: Point, needs, straights, steps: tuple[Step, ...], crossed: bool) -> Iterator[Course]:
+        nonlocal tried
+        if i == len(frame.steps):
+            yield Course(steps)
             return
-        if not _can_close(*p, d, curves, straights, crossing):
-            return
-        if crossing == HALF_DRIVEN and (p, d) in arms:
-            if owed <= 0:
-                step = (arms[p, d], 0)
-                q, _ = advance(p, d, step)
-                yield from extend(q, d, used, curves, straights, FINISHED, None, steps + (step,), 0)
-            return  # anything else would run into the crossing
-        for i, n in enumerate(straights):
-            if n:
-                length = LENGTH[KEYS[i]]
-                cells = straight_cells(p, d, length)
-                if not cells & used:
-                    yield from extend(
-                        ahead(p, d, length), d, used | cells, curves, _take(straights, i), crossing, arms,
-                        steps + ((KEYS[i], 0),), owed - length,
-                    )  # fmt: skip
-        if owed > 0:
-            return
-        if curves:
-            for turn in (1, -1):
-                cells = curve_cells(p, d, turn)
-                if not cells & used:
-                    step = ("C", turn)
-                    q, nd = advance(p, d, step)
-                    yield from extend(q, nd, used | cells, curves - 1, straights, crossing, arms, steps + (step,), 0)
-        if crossing == UNPLACED:
-            for kind in CROSSING:
-                cells = crossing_cells(p, d, kind)
-                if not cells & used:
-                    yield from place_crossing(p, d, used | cells, curves, straights, kind, steps)
+        (part, d), step = frame.gaps[i], frame.steps[i]
+        again = crossed and step[0] in CROSSING
+        total = sum(map(mul, straights, LENGTHS))
+        for length, runs in _runs(straights):
+            if length < frame.least[i]:
+                return
+            still_needed = _less(needs, part, d, length)
+            if sum([abs(x) + abs(y) for x, y in still_needed]) > total - length:
+                continue
+            cells = straight_cells(p, d, length)
+            if not used.isdisjoint(cells):
+                continue
+            q = ahead(p, d, length)
+            own = frozenset() if again else step_cells(q, d, step)
+            if not used.isdisjoint(own) or not cells.isdisjoint(own):
+                continue
+            after, _ = advance(q, d, step)
+            used.update(cells, own)
+            for left, run in runs:
+                if _can_close(still_needed, frame.headings[i + 1], left):
+                    tried += 1
+                    if tried > effort:
+                        raise _TooHard
+                    crossing = crossed or step[0] in CROSSING
+                    yield from extend(i + 1, after, still_needed, left, (*steps, *run, step), crossing)
+            used.difference_update(cells, own)
 
-    def place_crossing(p, d, used, curves, straights, kind, steps):
-        q = ahead(p, d, CROSSING[kind])
-        yield from extend(q, d, used, curves, straights, HALF_DRIVEN, _other_arms(p, d, kind), steps + ((kind, 0),), 0)
+    if _can_close(frame.needs, frame.headings[0], straights):
+        yield from extend(0, (0, 0), frame.needs, straights, (), False)
 
-    origin, crossing = (0, 0), UNPLACED if sel.crossing else FINISHED
-    if sel.looping:
-        step: Step = ("O", 1)
-        q, _ = advance(origin, 0, step)
-        yield from extend(q, 0, looping_cells(origin, 0, 1), sel.curves, sel.straights, crossing, None, (step,), run_out)
-    elif sel.crossing:
-        yield from place_crossing(origin, 0, crossing_cells(origin, 0, "XL"), sel.curves, sel.straights, "XL", ())
-    elif any(sel.straights):
-        i = min((i for i, n in enumerate(sel.straights) if n), key=lambda i: sel.straights[i])
-        length = LENGTH[KEYS[i]]
-        yield from extend(
-            ahead(origin, 0, length), 0, straight_cells(origin, 0, length), sel.curves, _take(sel.straights, i),
-            crossing, None, ((KEYS[i], 0),), 0,
-        )  # fmt: skip
-    else:
-        step = ("C", 1)
-        q, d = advance(origin, 0, step)
-        yield from extend(q, d, curve_cells(origin, 0, 1), sel.curves - 1, sel.straights, crossing, None, (step,), 0)
+
+def _courses(shape: tuple[Step, ...], straights: tuple[int, ...], factor: int) -> tuple[list[Course], bool]:
+    """Courses with this shape: all of them (then the second value is True), or a choice if there are many."""
+    found = []
+    try:
+        for course in _fill(frame(shape), straights, EFFORT * factor):
+            found.append(course)
+            if len(found) > MAX_PER_SHAPE:
+                break
+        else:
+            return found, True
+    except _TooHard:
+        pass
+    choice = []  # for each gap: a course with the longest straight that is possible there
+    for i in range(len(shape)):
+        try:
+            choice += itertools.islice(_fill(frame(shape[i:] + shape[:i]), straights, EFFORT_PER_GAP * factor), 1)
+        except _TooHard:
+            pass
+    return choice + found[:1], False
 
 
 def ranking(course: Course) -> tuple:
@@ -222,42 +199,79 @@ def ranking(course: Course) -> tuple:
     )
 
 
-def _largest(have: Inventory, time_limit: float, required: frozenset[str] = frozenset()) -> tuple[list[Course], bool]:
-    """All courses with the most pieces that contain the required categories, and whether time ran out."""
-    deadline = time.monotonic() + time_limit
-    best: dict[tuple[Step, ...], Course] = {}
-    timed_out = False
-    selections = [s for s in _selections(have) if required <= s.categories]
-    try:
-        for _, group in itertools.groupby(selections, key=lambda s: s.parts):
-            for selection in group:
-                for course in _search(selection, deadline):
+def _with_parts(selections: list[_Selection], deadline: float) -> tuple[list[Course], bool]:
+    """Courses that use one of these selections completely, and whether these are all."""
+    waiting, all_checked = [], True
+    for selection in selections:
+        candidates, complete = shapes(selection.curves, selection.crossing, selection.looping)
+        all_checked &= complete
+        waiting.append((selection, candidates))
+    found: dict[tuple[Step, ...], Course] = {}
+    factor = 1
+    while waiting:
+        later = []
+        for i, (selection, candidates) in enumerate(waiting):
+            now = time.monotonic()
+            share_ends = now + (deadline - now) / (len(waiting) - i)  # so that each selection gets its turn
+            unsettled, hits = [], 0
+            for shape in candidates:
+                if time.monotonic() > share_ends or hits == ENOUGH_SHAPES:
+                    all_checked = False
+                    break
+                if _can_add_up.cache_info().currsize > 500_000:
+                    _can_add_up.cache_clear()  # limits the memory used
+                courses, settled = _courses(shape, selection.straights, factor)
+                hits += bool(courses)
+                for course in courses:
                     key = course.canonical()
-                    if key not in best or ranking(course) < ranking(best[key]):
-                        best[key] = course
-            if best:
-                break
-    except _OutOfTime:
-        timed_out = True
-    finally:
-        _can_close.cache_clear()
-    return sorted(best.values(), key=ranking), timed_out
+                    if key not in found or ranking(course) < ranking(found[key]):
+                        found[key] = course
+                if not settled:
+                    unsettled.append(shape)
+            if unsettled:
+                later.append((selection, unsettled))
+        if found or time.monotonic() > deadline:
+            return list(found.values()), all_checked and not later
+        waiting, factor = later, factor * 10
+    return [], all_checked
 
 
-def solve(have: Inventory, time_limit: float = 60.0) -> Result:
+def _largest(have: Inventory, time_limit: float, required: frozenset[str] = frozenset()) -> tuple[list[Course], bool, bool]:
+    """Courses with the most pieces that contain the required categories.
+
+    Also whether these are all of them, and whether it is certain that none has more pieces.
+    """
+    deadline = time.monotonic() + time_limit
+    selections = [s for s in _selections(have) if required <= s.categories]
+    none_larger = True
+    for _, group in itertools.groupby(selections, key=lambda s: s.parts):
+        now = time.monotonic()
+        if now > deadline:
+            return [], False, False
+        # If nothing is found with this many parts, leave time to try with fewer.
+        courses, checked = _with_parts(list(group), now + (deadline - now) / 3)
+        if courses:
+            return sorted(courses, key=ranking), checked, none_larger
+        none_larger &= checked
+    return [], none_larger, none_larger
+
+
+def solve(have: Inventory, time_limit: float = 30.0) -> Result:
     """See the top of this file for what is returned. The time limit in seconds applies to each search."""
-    courses, timed_out = _largest(have, time_limit)
-    result = Result(courses, timed_out=timed_out)
+    courses, all_checked, largest_proven = _largest(have, time_limit)
+    result = Result(courses, all_checked=all_checked, largest_proven=largest_proven)
     every = have.categories
     if not courses or any(c.inventory().categories == every for c in courses):
         return result
 
     def best_with(required: frozenset[str]) -> Course | None:
-        found, out_of_time = _largest(have, time_limit, required)
-        result.timed_out |= out_of_time
+        found, _, proven = _largest(have, time_limit, required)
+        result.missing_proven &= proven or bool(found)
         return found[0] if found else None
 
     result.complete = best_with(every)
+    if result.complete and result.complete.parts >= courses[0].parts:  # only if the first search was cut short
+        return Result([result.complete], all_checked=False, largest_proven=result.complete.parts == have.parts)
     if not result.complete:
         present = frozenset().union(*(c.inventory().categories for c in courses))
         for category in sorted(every - present):

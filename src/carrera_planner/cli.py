@@ -12,6 +12,7 @@ from carrera_planner.course import Course
 from carrera_planner.pieces import CATEGORY_NAMES, LOOP_RUN_OUT_MM, LOOP_RUN_UP_MM, Inventory, PieceListError, parse_piece_list
 from carrera_planner.render import Section, to_overview_svg, to_svg, to_text
 from carrera_planner.solver import Result, solve
+from carrera_planner.variety import pick_different
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -21,9 +22,13 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("pieces", type=Path, help="text file with your pieces, one kind per line, e.g. '10x 90 degree curve'")
     parser.add_argument("-o", "--output", type=Path, default=Path("courses"), help="folder for the results (default: ./courses)")
-    parser.add_argument("-n", "--max", type=int, default=100, metavar="N",
-                        help="save at most N courses for each set of left-over pieces (default: %(default)s)")  # fmt: skip
-    parser.add_argument("--time-limit", type=float, default=60.0, metavar="S",
+    parser.add_argument("-n", "--max", type=int, default=20, metavar="N",
+                        help="save the N most different courses (default: %(default)s), but at least one for each "
+                             "set of left-over pieces")  # fmt: skip
+    parser.add_argument("--min-difference", type=float, default=10.0, metavar="P",
+                        help="leave out courses that are like another one on more than 100 - P percent of the lap "
+                             "(default: %(default)g, 0 keeps all)")  # fmt: skip
+    parser.add_argument("--time-limit", type=float, default=30.0, metavar="S",
                         help="stop each search after this many seconds (default: %(default)g)")  # fmt: skip
     parser.add_argument("--version", action="version", version=__version__)
     return parser
@@ -63,7 +68,7 @@ def _missing_kinds(result: Result, have: Inventory) -> list[str]:
     """Explain why there is no course with every kind of piece. Empty if there is one."""
     if result.complete or any(course.inventory().categories == have.categories for course in result.courses):
         return []
-    if result.timed_out:
+    if not result.missing_proven:
         lines = ["PLEASE NOTE: no course with every kind of piece was found before the time limit. There may be one."]
         lines += [f"The {CATEGORY_NAMES[c]} is in none of the courses found so far." for c in result.uncovered]
     else:
@@ -74,32 +79,38 @@ def _missing_kinds(result: Result, have: Inventory) -> list[str]:
     return lines
 
 
-def _save_all(result: Result, have: Inventory, folder: Path, limit: int) -> str:
-    """Save every course and the overview as drawing and text. Returns the text."""
+def _save_all(result: Result, have: Inventory, folder: Path, limit: int, min_difference: float) -> str:
+    """Save the most different courses and the overview as drawing and text. Returns the text."""
     folder.mkdir(parents=True, exist_ok=True)
     _remove_old_results(folder)
     groups: dict[str, list[Course]] = {}
     for course in result.courses:
         groups.setdefault(str(have.without(course.inventory())), []).append(course)
 
-    total = len(result.courses)
-    ways = "one course" if total == 1 else f"{total} different courses"
-    lines = [f"{result.courses[0].parts} of your {have.parts} parts can be used, in {ways}."]
-    if result.timed_out:
-        lines.append("The time limit stopped the search, so there may be more or better ones (see --time-limit).")
+    best_of_each = [group[0] for group in groups.values()]
+    shown = pick_different(result.courses, best_of_each, limit, min_difference)
+    total, parts = len(result.courses), result.courses[0].parts
+    lines = [
+        f"{parts} of your {have.parts} parts can be used, in {'one course' if total == 1 else f'{total} different courses'}."
+    ]
+    if not result.all_checked:
+        lines = [f"{parts} of your {have.parts} parts can be used. {total} courses were found, and there may be more."]
+    if len(shown) < total:
+        lines.append(f"Many of them are similar, so you see the {len(shown)} that differ most (see --max and --min-difference).")
+    if not result.largest_proven and parts < have.parts:
+        lines.append("There may be a course with more parts. A higher --time-limit may find it.")
     note = _missing_kinds(result, have)
     intro, sections = [*lines, *note], []
-    number, digits = 0, len(str(sum(min(len(g), limit) for g in groups.values())))
+    number, digits = 0, len(str(len(shown)))
     for left_over, courses in groups.items():
         section = Section(f"Left over: {left_over}", [])
         sections.append(section)
         lines += ["", section.title]
-        for course in courses[:limit]:
-            number += 1
-            section.courses.append((f"course-{number:0{digits}}", course))
-            lines.append(_save(course, have, folder, section.courses[-1][0]))
-        if len(courses) > limit:
-            lines.append(f"  ... and {len(courses) - limit} more that were not saved (see --max)")
+        for course in courses:
+            if course in shown:
+                number += 1
+                section.courses.append((f"course-{number:0{digits}}", course))
+                lines.append(_save(course, have, folder, section.courses[-1][0]))
 
     if note:
         lines += ["", *note]
@@ -134,10 +145,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     result = solve(have, args.time_limit)
     if not result.courses:
-        reason = "within the time limit" if result.timed_out else "with these pieces"
+        reason = "with these pieces" if result.largest_proven else "within the time limit"
         print(f"No closed course found {reason}.", file=sys.stderr)
         return 1
-    print(_save_all(result, have, args.output, args.max))
+    print(_save_all(result, have, args.output, args.max, args.min_difference / 100))
     print(f"All courses at a glance: {args.output / 'course-overview.svg'}")
     print("Each course also has its own drawing (.svg) and build list (.txt) in the same folder.")
     return 0

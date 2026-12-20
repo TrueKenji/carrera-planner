@@ -20,6 +20,19 @@ Each lane has its own ring. The track leaves the rings right beside the point wh
 track width further left or right. The ring reaches 171 mm ahead of and behind that point. The planner keeps
 this area free, plus 57 mm at each end for the supports.
 
+## How the search works
+
+Curves, crossing and looping give a course its shape, and there are far fewer shapes than courses: 48 for ten
+curves and a crossing. So the planner goes through the shapes and spreads the straights over each of them. Most
+shapes are ruled out in advance, because a track that closes without meeting itself turns by exactly 360°. A
+crossing splits the course into two such tracks. With very many curves, a random sample of the shapes is used.
+
+If a shape has up to 50 courses that are quick to find, all are listed. Otherwise the planner takes one for each
+gap between the curves, with the longest straight it finds there.
+
+Two courses are compared by the share of the lap on which they head in different directions, after turning,
+mirroring and shifting them until they match as well as possible.
+
 ## How well does it match reality?
 
 Carrera's manual [1] shows a layout with a looping and a crossing. Rebuilt with the sizes above, it closes

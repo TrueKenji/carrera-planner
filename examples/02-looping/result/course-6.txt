@@ -2,18 +2,18 @@
 left over: 1x looping
 both lanes are equally long
 
-  1  crossing, along its long side
-  2  curve left
-  3  curve left
+  1  curve right
+  2  one-third straight (114 mm)
+  3  curve right
   4  curve right
-  5  two-third straight (228 mm)
-  6  curve left
-  7  curve left
-  8  long straight (342 mm)
+  5  curve left
+  6  curve right
+  7  curve right
+  8  crossing, along its long side
   9  curve left
- 10  curve right
-  1  crossing, along its short side (second pass)
- 11  one-third straight (114 mm)
- 12  curve right
- 13  curve right
- 14  curve right
+ 10  two-third straight (228 mm)
+ 11  curve left
+ 12  curve left
+ 13  long straight (342 mm)
+  8  crossing, along its short side (second pass)
+ 14  curve left

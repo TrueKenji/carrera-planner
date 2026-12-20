@@ -90,10 +90,20 @@ def test_overview_drawing_links_to_every_course(tmp_path):
     assert set(links) == drawings
 
 
-def test_limit_per_group(tmp_path, capsys):
+def test_limit(tmp_path, capsys):
     assert main([str(EXAMPLES[0] / "pieces.txt"), "-o", str(tmp_path), "-n", "2"]) == 0
     assert len(list(tmp_path.glob("course-[0-9].svg"))) == 2
-    assert "and 5 more that were not saved" in capsys.readouterr().out
+    assert "in 7 different courses.\nMany of them are similar, so you see the 2" in capsys.readouterr().out
+
+
+def test_limit_keeps_one_course_for_each_set_of_left_over_pieces(tmp_path, capsys):
+    file = tmp_path / "pieces.txt"
+    file.write_text("4x curve\n1x long\n1x 2/3\n2x 1/3", "utf-8")
+    assert main([str(file), "-o", str(tmp_path), "-n", "1"]) == 0
+    assert len(list(tmp_path.glob("course-[0-9].svg"))) == 2
+    shown = capsys.readouterr().out
+    assert "Left over: 1x long straight" in shown
+    assert "Left over: 1x one-third straight" in shown
 
 
 def test_errors(tmp_path, capsys):
