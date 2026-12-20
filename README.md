@@ -63,7 +63,7 @@ mirrored, driven the other way round, or with neighbouring straights swapped.
 
 A big box can have a huge number of courses, and most of them look almost the same. So you see a choice of up
 to 20: the best one for each set of left-over pieces, and then always the one that differs most from those
-already chosen. Two courses that head in the same direction on more than 90 % of the lap count as too similar,
+already chosen. Two courses that head in the same direction on about 90 % of the lap or more count as too similar,
 and only one of them is shown. Both numbers can be changed, see [Customization](#customization).
 
 ### Pieces it knows
@@ -112,7 +112,7 @@ These rules are never relaxed, even if that means using fewer pieces.
 |---|---|---|
 | `-o`, `--output` | folder for the results; results of an earlier run in it are replaced | `courses` |
 | `-n`, `--max` | number of courses to save, but at least one for each set of left-over pieces | 20 |
-| `--min-difference` | how different the courses have to be, in percent of the lap; 0 shows similar ones too | 10 |
+| `--min-difference` | how different the courses have to be, roughly in percent of the lap; 0 shows similar ones too | 10 |
 | `--time-limit` | stop each search after this many seconds | 30 |
 
 With many pieces, not every possible course can be checked. The overview says so, and also if there might be a

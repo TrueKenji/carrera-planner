@@ -27,11 +27,13 @@ curves and a crossing. So the planner goes through the shapes and spreads the st
 shapes are ruled out in advance, because a track that closes without meeting itself turns by exactly 360°. A
 crossing splits the course into two such tracks. With very many curves, a random sample of the shapes is used.
 
-If a shape has up to 50 courses that are quick to find, all are listed. Otherwise the planner takes one for each
-gap between the curves, with the longest straight it finds there.
+If a shape has up to 50 courses that are quick to find, all are listed. Otherwise the planner takes two for each
+gap between the curves: one with the longest straight it finds there, and one with the straights spread at random.
+The long straights alone would give only long and narrow courses.
 
 Two courses are compared by the share of the lap on which they head in different directions, after turning,
-mirroring and shifting them until they match as well as possible.
+mirroring and shifting them until they match as well as possible. If the crossing divides the laps differently,
+half of that difference is added: a small loop at the end catches the eye, but is only a short part of the lap.
 
 ## How well does it match reality?
 

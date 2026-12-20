@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import heapq
 import itertools
+import math
 from collections.abc import Iterator
+from functools import cached_property
 
-from carrera_planner.course import CURVE_RADIUS, LENGTH, Course
+from carrera_planner.course import CROSSING, CURVE_RADIUS, LENGTH, Course
 
 POINTS = 120  # at which headings are compared, spread evenly over the lap
+SPLIT_WEIGHT = 0.5  # how much it counts that the crossing divides the laps differently
 
 
 def _headings(course: Course) -> list[int]:
@@ -41,14 +44,47 @@ def _views(course: Course) -> Iterator[tuple[int, int]]:
             yield low >> start & everything, high >> start & everything
 
 
-def _nearest(course: tuple[int, int], views: list[tuple[int, int]]) -> float:
-    low, high = course
-    return min([((low ^ x) | (high ^ y)).bit_count() for x, y in views]) / POINTS
+def _split(course: Course) -> float:
+    """Share of the lap in the smaller of the two loops made by the crossing. 0 without a crossing.
+
+    A small loop at the end of a long course catches the eye, but hardly changes the headings.
+    """
+    first, lap, crossed = 0, 0, False
+    for kind, _ in course.steps:
+        length = 2 * CURVE_RADIUS if kind == "C" else LENGTH.get(kind, 0)
+        lap += length
+        if kind in CROSSING:
+            first += length / 2
+            crossed = not crossed
+        elif crossed:
+            first += length
+    return min(first, lap - first) / lap
+
+
+class _Look:
+    """What is compared of a course."""
+
+    def __init__(self, course: Course):
+        self.course = course
+        self.low, self.high = _as_bits(_headings(course))
+        self.split = _split(course)
+
+    @cached_property
+    def views(self) -> list[tuple[int, int]]:
+        return list(_views(self.course))
+
+    def difference(self, other: _Look) -> float:
+        low, high = self.low, self.high
+        turned = min([((low ^ x) | (high ^ y)).bit_count() for x, y in other.views]) / POINTS
+        return turned + SPLIT_WEIGHT * abs(self.split - other.split)
 
 
 def difference(a: Course, b: Course) -> float:
-    """Share of the lap on which the courses head in different directions, when laid out as alike as possible."""
-    return _nearest(_as_bits(_headings(a)), list(_views(b)))
+    """Share of the lap on which the courses head in different directions, when laid out as alike as possible.
+
+    Courses with a crossing differ more if it divides their laps differently (see SPLIT_WEIGHT).
+    """
+    return _Look(a).difference(_Look(b))
 
 
 def pick_different(courses: list[Course], keep: list[Course], limit: int, threshold: float) -> list[Course]:
@@ -57,20 +93,18 @@ def pick_different(courses: list[Course], keep: list[Course], limit: int, thresh
     Stops at the limit, or when every other course differs from a picked one by less than the threshold.
     Returns the picked courses in their original order.
     """
-    bits = [_as_bits(_headings(c)) for c in courses]
+    looks = [_Look(c) for c in courses]
     picked = [i for i, c in enumerate(courses) if c in keep]
-    views = [list(_views(courses[i])) for i in picked]
     # For each other course: difference to the nearest of the first n picked ones. With more of them it can only
     # get smaller, so it is enough to bring the top of the heap up to date.
-    heap = [(-1.0, i, 0) for i in range(len(courses)) if i not in picked]
+    heap = [(-math.inf, i, 0) for i in range(len(courses)) if i not in picked]
     while heap and len(picked) < limit:
         negative, i, n = heapq.heappop(heap)
-        if n < len(views):
-            nearest = min(-negative, *(_nearest(bits[i], v) for v in views[n:]))
-            heapq.heappush(heap, (-nearest, i, len(views)))
+        if n < len(picked):
+            nearest = min(-negative, *(looks[i].difference(looks[p]) for p in picked[n:]))
+            heapq.heappush(heap, (-nearest, i, len(picked)))
         elif -negative < threshold:
             break
         else:
             picked.append(i)
-            views.append(list(_views(courses[i])))
     return [courses[i] for i in sorted(picked)]

@@ -26,7 +26,7 @@ def _parser() -> argparse.ArgumentParser:
                         help="save the N most different courses (default: %(default)s), but at least one for each "
                              "set of left-over pieces")  # fmt: skip
     parser.add_argument("--min-difference", type=float, default=10.0, metavar="P",
-                        help="leave out courses that are like another one on more than 100 - P percent of the lap "
+                        help="leave out courses that are like another one on about 100 - P percent of the lap "
                              "(default: %(default)g, 0 keeps all)")  # fmt: skip
     parser.add_argument("--time-limit", type=float, default=30.0, metavar="S",
                         help="stop each search after this many seconds (default: %(default)g)")  # fmt: skip

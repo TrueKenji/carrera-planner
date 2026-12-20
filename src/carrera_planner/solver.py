@@ -4,7 +4,7 @@ What ``solve`` returns, for an inventory of n pieces:
 
 1. Courses with k pieces, where k <= n is the largest number that works. They may leave out different
    pieces. Trivial variants of a course (see Course.canonical) count once. For a shape (see shapes.py) with
-   up to MAX_PER_SHAPE courses these are all of them, otherwise those with the longest straights.
+   up to MAX_PER_SHAPE courses these are all of them, otherwise a varied choice.
 2. If none of them contains every category of piece: the largest course that does, with m < k pieces.
 3. If no such course exists at all: for each category missing in 1, the largest course that contains it.
 
@@ -15,6 +15,7 @@ LOOP_RUN_UP_MM of straight before it and LOOP_RUN_OUT_MM after it.
 from __future__ import annotations
 
 import itertools
+import random
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -121,8 +122,8 @@ def _runs(straights: tuple[int, ...]) -> list[tuple[int, list[tuple[tuple[int, .
     return [(length, sorted(runs[length], key=lambda run: len(run[1]))) for length in sorted(runs, reverse=True)]
 
 
-def _fill(frame: Frame, straights: tuple[int, ...], effort: float) -> Iterator[Course]:
-    """All courses with this shape and exactly these straights, starting with the longest first gap."""
+def _fill(frame: Frame, straights: tuple[int, ...], effort: float, rng: random.Random | None = None) -> Iterator[Course]:
+    """All courses with this shape and exactly these straights: longest first gap first, or in random order."""
     used: set[Point] = set()
     tried = 0
 
@@ -134,9 +135,10 @@ def _fill(frame: Frame, straights: tuple[int, ...], effort: float) -> Iterator[C
         (part, d), step = frame.gaps[i], frame.steps[i]
         again = crossed and step[0] in CROSSING
         total = sum(map(mul, straights, LENGTHS))
-        for length, runs in _runs(straights):
+        all_runs = _runs(straights)
+        for length, runs in rng.sample(all_runs, len(all_runs)) if rng else all_runs:
             if length < frame.least[i]:
-                return
+                continue
             still_needed = _less(needs, part, d, length)
             if sum([abs(x) + abs(y) for x, y in still_needed]) > total - length:
                 continue
@@ -174,12 +176,15 @@ def _courses(shape: tuple[Step, ...], straights: tuple[int, ...], factor: int) -
             return found, True
     except _TooHard:
         pass
-    choice = []  # for each gap: a course with the longest straight that is possible there
+    # For each gap: a course with the longest straight that is possible there. These alone would all look alike
+    # (long and narrow), so also one with randomly spread straights.
+    choice, rng = [], random.Random(0)
     for i in range(len(shape)):
-        try:
-            choice += itertools.islice(_fill(frame(shape[i:] + shape[:i]), straights, EFFORT_PER_GAP * factor), 1)
-        except _TooHard:
-            pass
+        for order in (None, rng):
+            try:
+                choice += itertools.islice(_fill(frame(shape[i:] + shape[:i]), straights, EFFORT_PER_GAP * factor, order), 1)
+            except _TooHard:
+                pass
     return choice + found[:1], False
 
 
